@@ -108,6 +108,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.Surface
+import androidx.compose.material3.toShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -208,32 +221,71 @@ private fun Action(icon: ImageVector, label: String, enabled: Boolean = true, on
         Icon(icon, contentDescription = label)
     }
 
-/** Connection and P2P state, small, next to the app name. */
+/** The app name with its mark: a send arrow in a cookie shape, "Throw" in the brand colour. */
 @Composable
-private fun RowScope.Status(c: ThrowClient) {
-    if (c.channel == null) return
-    val busy = c.conn == Conn.Connecting || c.conn == Conn.Reconnecting ||
-        (c.conn == Conn.Open && c.p2p.summary == CHECKING_P2P)
-    val status = when (c.conn) {
-        Conn.Open -> if (c.devices <= 1) "Waiting for others" else c.p2p.summary.orEmpty()
-        Conn.Connecting -> "Connecting…"
-        Conn.Reconnecting -> "Reconnecting…"
-        Conn.Failed -> "Disconnected"
-        Conn.Idle -> ""
+private fun Logo() {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        Modifier.size(36.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(scheme.primary),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Icons.AutoMirrored.Filled.Send,
+            contentDescription = null,
+            tint = scheme.onPrimary,
+            modifier = Modifier.size(18.dp),
+        )
     }
-    if (busy) {
-        ContainedLoadingIndicator(Modifier.size(20.dp))
-        Spacer(Modifier.width(6.dp))
-    }
+    Spacer(Modifier.width(10.dp))
     Text(
-        status,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.weight(1f, fill = false),
+        buildAnnotatedString {
+            withStyle(SpanStyle(color = scheme.primary)) { append("Throw") }
+            append("Files")
+        },
+        style = MaterialTheme.typography.titleLargeEmphasized,
     )
-    if (c.conn == Conn.Failed) Action(Icons.Filled.Refresh, "Retry") { c.retry() }
+}
+
+/** Fixed hues so they read the same in light and dark themes. */
+private val P2pGreen = Color(0xFF34A853)
+private val RelayAmber = Color(0xFFF9AB00)
+
+/**
+ * Connection and P2P state as a small pill: a coloured dot (or the loading
+ * shape while busy) and one word. Tapping it while offline retries.
+ */
+@Composable
+private fun Status(c: ThrowClient) {
+    if (c.channel == null) return
+    val scheme = MaterialTheme.colorScheme
+    val summary = c.p2p.summary
+    // dot == null means busy: show the loading shape instead.
+    val (dot, label) = when {
+        c.conn == Conn.Connecting || c.conn == Conn.Reconnecting -> null to "Connecting"
+        c.conn == Conn.Failed -> scheme.error to "Offline"
+        c.conn != Conn.Open -> return
+        c.devices <= 1 -> scheme.outline to "Waiting"
+        summary == CHECKING_P2P -> null to "Checking"
+        summary?.startsWith("P2P ready") == true -> P2pGreen to "P2P"
+        else -> RelayAmber to "Relay"
+    }
+    val offline = c.conn == Conn.Failed
+    Surface(
+        shape = CircleShape,
+        color = scheme.surfaceContainerHigh,
+        modifier = Modifier.clickable(enabled = offline, onClickLabel = "Retry") { c.retry() },
+    ) {
+        Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (dot == null) LoadingIndicator(Modifier.size(16.dp))
+            else Box(Modifier.size(8.dp).background(dot, CircleShape))
+            Spacer(Modifier.width(6.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge)
+            if (offline) {
+                Spacer(Modifier.width(4.dp))
+                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+            }
+        }
+    }
 }
 
 /** Copies [text]; the icon turns into a check mark for a moment to show it worked. */
@@ -293,7 +345,7 @@ private fun Screen(vm: MainViewModel) {
             TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("ThrowFiles")
+                        Logo()
                         Spacer(Modifier.width(12.dp))
                         Status(c)
                     }
@@ -343,12 +395,16 @@ private fun Screen(vm: MainViewModel) {
     }
     if (showQr && channel != null) ModalBottomSheet(onDismissRequest = { showQr = false }) {
         val qr = remember(channel) { qrBitmap("$SITE/?channel=$channel") }
+        // As wide as the sheet allows, with the same margin on every side.
         Image(
             qr,
             contentDescription = "QR code for channel $channel",
             filterQuality = FilterQuality.None,
-            modifier = Modifier.size(280.dp).padding(bottom = 24.dp).align(Alignment.CenterHorizontally),
+            contentScale = ContentScale.FillWidth,
+            modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp)
+                .fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(24.dp)),
         )
+        Spacer(Modifier.navigationBarsPadding())
     }
     if (showText && channel != null) ModalBottomSheet(onDismissRequest = { showText = false }) {
         val send = {
