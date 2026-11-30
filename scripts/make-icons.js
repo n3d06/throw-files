@@ -107,9 +107,36 @@ const vector = (w, vp, body) =>
   `<vector xmlns:android="http://schemas.android.com/apk/res/android"\n    android:width="${w}dp" android:height="${w}dp"\n    android:viewportWidth="${vp}" android:viewportHeight="${vp}">\n${body}</vector>\n`;
 
 fs.mkdirSync(path.join(res, "drawable"), { recursive: true });
-fs.writeFileSync(path.join(res, "drawable/ic_launcher_foreground.xml"), vector(108, 108, group(
-  `        <path android:fillColor="${BLUE}" android:pathData="${COOKIE48}" />\n` +
-  `        <path android:fillColor="#FFFFFF" android:pathData="${ARROW48}" />\n`)));
+
+// The launcher icon is glass: a blue glass cookie (gradient, light rim, soft
+// highlight and shadow) with the white arrow floating on it, on a pale tile.
+// Vectors can't blur or cast shadows, so both layers are PNGs: 432 px is
+// 108 dp at xxxhdpi, and lower densities scale it down.
+const COOKIE1024 = cookie(512, 345, 38, 180);
+/** tile: draw the pale background; mark: size of cookie and arrow, 0 for none. */
+function glassSvg({ tile, mark }) {
+  const body = mark === 0 ? "" : `
+  <g transform="translate(512 512) scale(${mark}) translate(-512 -512)">
+    <path d="${COOKIE1024}" fill="${BLUE}" opacity=".35" transform="translate(0 30)" filter="url(#blur)"/>
+    <path d="${COOKIE1024}" fill="url(#glass)"/>
+    <g clip-path="url(#cookieClip)"><ellipse cx="390" cy="280" rx="320" ry="160" fill="#fff" opacity=".42" filter="url(#blur)"/></g>
+    <path d="${COOKIE1024}" fill="none" stroke="url(#rim)" stroke-width="8"/>
+    <path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z" transform="translate(316 308) scale(17)" fill="#fff" filter="url(#arrowShadow)"/>
+  </g>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f8ff"/><stop offset="1" stop-color="#dde8fb"/></linearGradient>
+  <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8cff" stop-opacity=".92"/><stop offset="1" stop-color="${BLUE}" stop-opacity=".96"/></linearGradient>
+  <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".55" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#bcd3ff" stop-opacity=".7"/></linearGradient>
+  <clipPath id="cookieClip"><path d="${COOKIE1024}"/></clipPath>
+  <filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="36"/></filter>
+  <filter id="arrowShadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#06307a" flood-opacity=".5"/></filter>
+</defs>${tile ? `<rect width="1024" height="1024" fill="url(#bg)"/>` : ""}${body}</svg>`;
+}
+fs.mkdirSync(path.join(res, "mipmap-xxxhdpi"), { recursive: true });
+// The cookie takes about 56% of the layer, so it shows whole inside any mask.
+png(glassSvg({ tile: false, mark: 0.75 }), 432, path.join(res, "mipmap-xxxhdpi/ic_launcher_foreground.png"));
+png(glassSvg({ tile: true, mark: 0 }), 432, path.join(res, "mipmap-xxxhdpi/ic_launcher_background.png"));
 // Themed icons (Android 13+): one colour, the arrow cut out of the cookie.
 fs.writeFileSync(path.join(res, "drawable/ic_launcher_monochrome.xml"), vector(108, 108, group(
   `        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="${COOKIE48}${ARROW48}" />\n`)));
@@ -119,8 +146,8 @@ fs.writeFileSync(path.join(res, "drawable/ic_stat.xml"), vector(24, 48,
 fs.mkdirSync(path.join(res, "mipmap-anydpi"), { recursive: true });
 fs.writeFileSync(path.join(res, "mipmap-anydpi/ic_launcher.xml"),
   `<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n` +
-  `    <background android:drawable="@color/ic_launcher_background" />\n` +
-  `    <foreground android:drawable="@drawable/ic_launcher_foreground" />\n` +
+  `    <background android:drawable="@mipmap/ic_launcher_background" />\n` +
+  `    <foreground android:drawable="@mipmap/ic_launcher_foreground" />\n` +
   `    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />\n</adaptive-icon>\n`);
 
 console.log("done");
