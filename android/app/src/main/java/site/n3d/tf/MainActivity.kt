@@ -185,7 +185,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (savedInstanceState == null) handle(intent)
+        if (savedInstanceState == null) {
+            handle(intent)
+            vm.client.rejoinLast()
+        }
         setContent {
             val dark = isSystemInDarkTheme()
             val colors = when {
@@ -282,7 +285,7 @@ private val RelayAmber = Color(0xFFF9AB00)
  * While busy the logo animates instead. Tapping it while offline retries.
  */
 @Composable
-private fun Status(c: ThrowClient) {
+private fun RowScope.Status(c: ThrowClient) {
     if (c.channel == null) return
     val scheme = MaterialTheme.colorScheme
     val summary = c.p2p.summary
@@ -299,12 +302,13 @@ private fun Status(c: ThrowClient) {
     Surface(
         shape = CircleShape,
         color = scheme.surfaceContainerHigh,
-        modifier = Modifier.clickable(enabled = offline, onClickLabel = "Retry") { c.retry() },
+        // Takes only the room the title leaves; a long word is cut with "…", never pushed off screen.
+        modifier = Modifier.weight(1f, fill = false).clickable(enabled = offline, onClickLabel = "Retry") { c.retry() },
     ) {
-        Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).background(dot, CircleShape))
             Spacer(Modifier.width(6.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge)
+            Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             if (offline) {
                 Spacer(Modifier.width(4.dp))
                 Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -372,7 +376,7 @@ private fun Screen(vm: MainViewModel) {
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Logo(c.busy())
-                        Spacer(Modifier.width(12.dp))
+                        Spacer(Modifier.width(8.dp))
                         Status(c)
                     }
                 },

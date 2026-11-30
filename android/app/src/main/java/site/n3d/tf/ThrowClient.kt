@@ -59,6 +59,9 @@ private const val AUTO_CHECK_WAIT_MS = 2_000L
  */
 private const val RECEIVE_TIMEOUT_MS = 5 * 60 * 1000L
 private const val PING_MS = 25_000L
+/** Transfers and texts kept on screen. */
+private const val MAX_ITEMS = 50
+private const val LAST_CHANNEL = "last_channel"
 private const val MAX_RECONNECTS = 10
 private const val TAG = "ThrowClient"
 
@@ -78,12 +81,20 @@ data class TextMsg(val text: String, val incoming: Boolean, val key: String = UU
 
 private enum class Path { Relay, P2P }
 
-private class Incoming(val t: Transfer, val file: File, val out: OutputStream, val hasher: ChunkHasher) {
+private class Incoming(val t: Transfer) {
     /** Fixed by the first chunk; chunks from the other path are ignored. */
     var path: Path? = null
     /** When data last arrived; see RECEIVE_TIMEOUT_MS. */
     var lastData = System.currentTimeMillis()
     var watchdog: Job? = null
+
+    // Only touched on the disk thread, in arrival order.
+    /** The hidden (pending) Downloads entry the bytes are written into. */
+    var uri: Uri? = null
+    var out: OutputStream? = null
+    val hasher = ChunkHasher()
+    /** Why writing failed, if it did. */
+    var failed: String? = null
 }
 
 private class Answer(val kind: String, val p2p: Boolean = false, val from: String? = null)
@@ -100,6 +111,13 @@ private class Answer(val kind: String, val p2p: Boolean = false, val from: Strin
  */
 class ThrowClient(private val app: Context) {
     private val thread = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+    /**
+     * Writes and hashes received bytes, so big files don't hold up the socket.
+     * One thread: chunks queued here are written in the order they arrived.
+     * shortcut: the queue is unbounded; if storage were slower than the
+     * network, unwritten chunks would pile up in memory. Bound it if that shows.
+     */
+    private val disk = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
     // A bug in one action shows a message instead of killing the app.
     private val scope = CoroutineScope(SupervisorJob() + thread + CoroutineExceptionHandler { _, e ->
         Log.e(TAG, "action failed", e)
@@ -109,6 +127,7 @@ class ThrowClient(private val app: Context) {
     private val http = OkHttpClient.Builder().readTimeout(0, TimeUnit.MILLISECONDS).build()
     /** This device's id on the Worker and in P2P discovery (as socket.clientId on the web). */
     private val clientId = UUID.randomUUID().toString()
+    private val prefs = app.getSharedPreferences("throwfiles", Context.MODE_PRIVATE)
 
     var channel by mutableStateOf<String?>(null); private set
     var conn by mutableStateOf(Conn.Idle); private set
@@ -148,6 +167,7 @@ class ThrowClient(private val app: Context) {
         p2p.reset()
         channel = code
         onChannelChanged(code)
+        prefs.edit().putString(LAST_CHANNEL, code).apply()
         attempts = 0
         connect()
     }
@@ -157,8 +177,17 @@ class ThrowClient(private val app: Context) {
         p2p.reset()
         channel = null
         onChannelChanged(null)
+        prefs.edit().remove(LAST_CHANNEL).apply()
         devices = 0
         conn = Conn.Idle
+    }
+
+    /**
+     * Back on the channel this device was on when Android stopped the app to
+     * free memory. Leaving on purpose forgets it, so this only undoes the kill.
+     */
+    fun rejoinLast() = scope.launch {
+        if (channel == null) prefs.getString(LAST_CHANNEL, null)?.let { join(it) }
     }
 
     fun retry() = scope.launch {
@@ -175,11 +204,21 @@ class ThrowClient(private val app: Context) {
     fun accept(offer: Offer) = scope.launch {
         if (!offers.remove(offer)) return@launch
         onOfferGone(offer.id)
-        val file = File.createTempFile("incoming", null, app.cacheDir)
         val t = Transfer(offer.id, offer.name, offer.type, offer.size, outgoing = false)
-        transfers.add(0, t)
-        val inc = Incoming(t, file, file.outputStream().buffered(1 shl 16), ChunkHasher())
+        addTransfer(t)
+        val inc = Incoming(t)
         incoming[offer.id] = inc
+        // Bytes go straight into Downloads, hidden until the file is complete
+        // and verified: no temporary copy, so no doubled disk space or time.
+        scope.launch(disk) {
+            try {
+                val uri = newDownload(offer.name, offer.type)
+                inc.uri = uri
+                inc.out = app.contentResolver.openOutputStream(uri)!!.buffered(1 shl 18)
+            } catch (e: Exception) {
+                inc.failed = "Couldn't save: ${e.message}"
+            }
+        }
         inc.watchdog = scope.launch {
             while (true) {
                 delay(15_000)
@@ -212,7 +251,7 @@ class ThrowClient(private val app: Context) {
         if (text.length > MAX_TEXT_CHARS) { notice = "Text is longer than $MAX_TEXT_CHARS characters."; return@launch }
         if (conn != Conn.Open) { notice = "Not connected"; return@launch }
         emit(JSONObject().put("type", "text").put("id", UUID.randomUUID().toString()).put("text", text))
-        texts.add(0, TextMsg(text, incoming = false))
+        addText(TextMsg(text, incoming = false))
     }
 
     /** Offer each file in turn; one transfer at a time, like the web client. */
@@ -348,7 +387,7 @@ class ThrowClient(private val app: Context) {
             "text" -> {
                 val text = msg.optString("text")
                 if (msg.optString("channel") == channel && text.isNotBlank()) {
-                    texts.add(0, TextMsg(text.take(MAX_TEXT_CHARS), incoming = true))
+                    addText(TextMsg(text.take(MAX_TEXT_CHARS), incoming = true))
                 }
             }
         }
@@ -397,47 +436,67 @@ class ThrowClient(private val app: Context) {
             discard(inc, "Bad data, not saved")
             return
         }
-        try {
-            inc.out.write(buf, off, len)
-        } catch (e: IOException) {
-            incoming.remove(inc.t.id)
-            discard(inc, "Couldn't write: ${e.message}")
-            return
-        }
-        inc.hasher.add(buf, off, len)
         inc.t.bytes += len
         inc.lastData = System.currentTimeMillis()
+        // [buf] is never reused (one array per frame or message), so it can be queued as is.
+        scope.launch(disk) {
+            val out = inc.out
+            if (inc.failed != null || out == null) return@launch
+            try {
+                out.write(buf, off, len)
+                inc.hasher.add(buf, off, len)
+            } catch (e: IOException) {
+                inc.failed = "Couldn't write: ${e.message}"
+                scope.launch { if (incoming.remove(inc.t.id) === inc) discard(inc, inc.failed!!) }
+            }
+        }
     }
 
     private fun finish(id: String, sha256: String?) {
         val inc = incoming.remove(id) ?: return
         val t = inc.t
         inc.watchdog?.cancel()
-        try { inc.out.close() } catch (_: IOException) {}
         if (t.bytes != t.size) return discard(inc, "Incomplete, not saved")
-        if (sha256 != null && sha256 != inc.hasher.hex()) return discard(inc, "Corrupted, not saved")
         val via = if (inc.path == Path.P2P) "P2P" else "Relay"
         t.status = "Saving…"
-        // Copying a large file must not hold up the socket thread.
-        scope.launch(Dispatchers.IO) {
-            try {
-                t.savedUri = saveToDownloads(inc.file, t.name, t.type)
-                t.status = "Saved · $via"
-            } catch (e: Exception) {
-                t.status = "Couldn't save: ${e.message}"
-            } finally {
-                inc.file.delete()
-                t.active = false
+        // Queued after every chunk of this file, so all its bytes are written by now.
+        scope.launch(disk) {
+            val problem = inc.failed
+                ?: runCatching { inc.out!!.close() }.exceptionOrNull()?.let { "Couldn't save: ${it.message}" }
+                ?: if (sha256 != null && sha256 != inc.hasher.hex()) "Corrupted, not saved" else null
+            val uri = inc.uri
+            if (problem == null && uri != null) {
+                val shown = runCatching {
+                    app.contentResolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
+                }
+                if (shown.isSuccess) {
+                    t.savedUri = uri
+                    t.status = "Saved · $via"
+                } else {
+                    deleteQuietly(uri)
+                    t.status = "Couldn't save: ${shown.exceptionOrNull()?.message}"
+                }
+            } else {
+                uri?.let(::deleteQuietly)
+                t.status = problem ?: "Couldn't save"
             }
+            t.active = false
         }
     }
 
     private fun discard(inc: Incoming, why: String) {
         inc.watchdog?.cancel()
-        try { inc.out.close() } catch (_: IOException) {}
-        inc.file.delete()
         inc.t.status = why
         inc.t.active = false
+        // After any chunks still queued, so nothing writes to the entry once it's gone.
+        scope.launch(disk) {
+            runCatching { inc.out?.close() }
+            inc.uri?.let(::deleteQuietly)
+        }
+    }
+
+    private fun deleteQuietly(uri: Uri) {
+        runCatching { app.contentResolver.delete(uri, null, null) }
     }
 
     private fun parseHash(s: String) = s.takeIf { Regex("^[0-9a-f]{64}$").matches(it) }
@@ -453,8 +512,11 @@ class ThrowClient(private val app: Context) {
         return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
     }
 
-    private fun saveToDownloads(file: File, name: String, type: String): Uri {
-        val resolver = app.contentResolver
+    /**
+     * A new, hidden Downloads entry. It stays hidden (IS_PENDING) until finish()
+     * reveals it; Android removes pending entries left behind after a week.
+     */
+    private fun newDownload(name: String, type: String): Uri {
         // Name and type come from the other device: keep them from forming a path.
         val safeName = name.replace(Regex("[/\\\\\\p{Cntrl}]"), "_").trim().take(255).ifBlank { "download" }
         val safeType = type.takeIf { Regex("^[\\w.+-]+/[\\w.+-]+$").matches(it) } ?: "application/octet-stream"
@@ -463,18 +525,19 @@ class ThrowClient(private val app: Context) {
             put(MediaStore.Downloads.MIME_TYPE, safeType)
             put(MediaStore.Downloads.IS_PENDING, 1)
         }
-        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+        return app.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
             ?: throw IOException("Downloads is not available")
-        try {
-            resolver.openOutputStream(uri)!!.use { out -> file.inputStream().use { it.copyTo(out, 1 shl 16) } }
-            values.clear()
-            values.put(MediaStore.Downloads.IS_PENDING, 0)
-            resolver.update(uri, values, null, null)
-            return uri
-        } catch (e: Exception) {
-            resolver.delete(uri, null, null)
-            throw e
-        }
+    }
+
+    /** Newest first; past MAX_ITEMS the oldest finished one goes. */
+    private fun addTransfer(t: Transfer) {
+        transfers.add(0, t)
+        if (transfers.size > MAX_ITEMS) transfers.lastOrNull { !it.active }?.let(transfers::remove)
+    }
+
+    private fun addText(m: TextMsg) {
+        texts.add(0, m)
+        if (texts.size > MAX_ITEMS) texts.removeAt(texts.lastIndex)
     }
 
     // ── Sending ─────────────────────────────────────────────────────────────
@@ -497,7 +560,7 @@ class ThrowClient(private val app: Context) {
 
         val id = UUID.randomUUID().toString()
         val t = Transfer(id, name, type, size, outgoing = true)
-        transfers.add(0, t)
+        addTransfer(t)
         val info = JSONObject().put("id", id).put("name", name).put("fileType", type).put("size", size)
             .put("compressed", false)
 
@@ -533,10 +596,9 @@ class ThrowClient(private val app: Context) {
         val header = JSONObject(info.toString()).put("type", "file-chunk").put("channel", channel)
             .toString().toByteArray()
         val hasher = ChunkHasher()
-        val problem = stream(uri, t, Wire.pickChunkSize(t.size)) { buf, n ->
+        val problem = stream(uri, t, Wire.pickChunkSize(t.size), hasher) { buf, n ->
             // Back-pressure: OkHttp closes the socket if its queue passes 16 MiB.
             while (socket.queueSize() > MAX_QUEUED_BYTES && ws === socket) delay(50)
-            hasher.add(buf, 0, n)
             ws === socket && socket.send(Wire.frame(header, buf, n).toByteString())
         }
         if (problem != null) return fail(t, problem)
@@ -549,9 +611,8 @@ class ThrowClient(private val app: Context) {
     private suspend fun sendOverP2P(uri: Uri, t: Transfer, pipe: Pipe) {
         t.status = "P2P"
         val hasher = ChunkHasher()
-        val problem = stream(uri, t, P2P_CHUNK_BYTES) { buf, n ->
+        val problem = stream(uri, t, pipe.chunkSize, hasher) { buf, n ->
             while (pipe.dc.bufferedAmount() > P2P_HIGH_WATER && !pipe.closed) delay(10)
-            hasher.add(buf, 0, n)
             !pipe.closed && pipe.send(buf, 0, n)
         }
         if (problem != null) {
@@ -568,11 +629,12 @@ class ThrowClient(private val app: Context) {
     }
 
     /**
-     * Read the file in chunks of [chunkSize] and hand each to [send], which
-     * returns false if it could not go out. Returns why it stopped, or null.
+     * Read the file in chunks of [chunkSize], hash each into [hasher] (both off
+     * the socket thread) and hand it to [send], which returns false if it could
+     * not go out. Returns why it stopped, or null.
      */
     private suspend fun stream(
-        uri: Uri, t: Transfer, chunkSize: Int,
+        uri: Uri, t: Transfer, chunkSize: Int, hasher: ChunkHasher,
         send: suspend (ByteArray, Int) -> Boolean,
     ): String? {
         val buf = ByteArray(chunkSize)
@@ -584,6 +646,7 @@ class ThrowClient(private val app: Context) {
                     if (t.cancelled) return "Cancelled"
                     val n = withContext(Dispatchers.IO) {
                         readFully(input, buf, min(buf.size.toLong(), t.size - t.bytes).toInt())
+                            .also { if (it > 0) hasher.add(buf, 0, it) }
                     }
                     if (n <= 0) break
                     if (!send(buf, n)) return "Connection lost"

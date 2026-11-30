@@ -46,6 +46,8 @@ private const val FILE_LABEL = "file:"
 
 /** Message size every WebRTC stack accepts. */
 const val P2P_CHUNK_BYTES = 64 * 1024
+/** Largest message worth sending, as in the web client (p2p.ts). */
+private const val P2P_MAX_CHUNK_BYTES = 256 * 1024
 /** The summary while a check runs; the UI shows a loading indicator next to it. */
 const val CHECKING_P2P = "Checking P2P…"
 /** Pause sending above this much queued data (the native queue tops out at 16 MB). */
@@ -57,6 +59,8 @@ const val P2P_HIGH_WATER = 8L * 1024 * 1024
  */
 class Pipe(val dc: DataChannel, private val post: (() -> Unit) -> Unit) : DataChannel.Observer {
     val open = CompletableDeferred<Boolean>()
+    /** Bytes per message for a file sent on this channel (see chunkSizeFor). */
+    var chunkSize = P2P_CHUNK_BYTES
     var closed = false; private set
     var onMessage: (ByteArray, Boolean) -> Unit = { _, _ -> }
     var onClose: () -> Unit = {}
@@ -266,7 +270,11 @@ class PeerLinks(
         val dc = peer.link?.pc?.createDataChannel(FILE_LABEL + transferId, DataChannel.Init().apply { ordered = true })
             ?: return null
         val pipe = Pipe(dc, ::post)
-        if (withTimeoutOrNull(CHANNEL_OPEN_TIMEOUT_MS) { pipe.open.await() } == true) return pipe
+        if (withTimeoutOrNull(CHANNEL_OPEN_TIMEOUT_MS) { pipe.open.await() } == true) {
+            peer.link?.pc?.let { pipe.chunkSize = chunkSizeFor(it) }
+            Log.i(TAG, "file channel open, ${pipe.chunkSize / 1024} KB messages")
+            return pipe
+        }
         pipe.close()
         return null
     }
@@ -408,3 +416,18 @@ private suspend fun sdp(call: (SdpObserver) -> Unit): SessionDescription? =
             override fun onSetFailure(error: String?) { if (cont.isActive) cont.resumeWithException(IllegalStateException(error)) }
         })
     }
+
+/**
+ * Message size for files on [pc]: as large as the other side accepts (the
+ * max-message-size in its SDP), up to 256 KB, like p2pChunkSize() in p2p.ts.
+ * Fewer, larger messages cost less per byte. Without the attribute, 64 KB,
+ * the default RFC 8841 sets.
+ */
+private fun chunkSizeFor(pc: PeerConnection): Int {
+    val sdp = pc.remoteDescription?.description ?: return P2P_CHUNK_BYTES
+    val max = Regex("a=max-message-size:([0-9]+)").find(sdp)?.groupValues?.get(1)?.toLongOrNull()
+        ?: return P2P_CHUNK_BYTES
+    // 0 means "no limit".
+    if (max == 0L) return P2P_MAX_CHUNK_BYTES
+    return max.coerceIn(16_384L, P2P_MAX_CHUNK_BYTES.toLong()).toInt()
+}
