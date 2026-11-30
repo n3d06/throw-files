@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -207,6 +208,34 @@ private fun Action(icon: ImageVector, label: String, enabled: Boolean = true, on
         Icon(icon, contentDescription = label)
     }
 
+/** Connection and P2P state, small, next to the app name. */
+@Composable
+private fun RowScope.Status(c: ThrowClient) {
+    if (c.channel == null) return
+    val busy = c.conn == Conn.Connecting || c.conn == Conn.Reconnecting ||
+        (c.conn == Conn.Open && c.p2p.summary == CHECKING_P2P)
+    val status = when (c.conn) {
+        Conn.Open -> if (c.devices <= 1) "Waiting for others" else c.p2p.summary.orEmpty()
+        Conn.Connecting -> "Connecting…"
+        Conn.Reconnecting -> "Reconnecting…"
+        Conn.Failed -> "Disconnected"
+        Conn.Idle -> ""
+    }
+    if (busy) {
+        ContainedLoadingIndicator(Modifier.size(20.dp))
+        Spacer(Modifier.width(6.dp))
+    }
+    Text(
+        status,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.weight(1f, fill = false),
+    )
+    if (c.conn == Conn.Failed) Action(Icons.Filled.Refresh, "Retry") { c.retry() }
+}
+
 /** Copies [text]; the icon turns into a check mark for a moment to show it worked. */
 @Composable
 private fun CopyButton(text: String, label: String) {
@@ -262,7 +291,13 @@ private fun Screen(vm: MainViewModel) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("ThrowFiles") },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("ThrowFiles")
+                        Spacer(Modifier.width(12.dp))
+                        Status(c)
+                    }
+                },
                 actions = {
                     Action(Icons.Filled.QrCodeScanner, "Scan QR code") {
                         scan.launch(ScanOptions()
@@ -432,20 +467,6 @@ private fun ChannelCard(c: ThrowClient, modifier: Modifier) {
                         Spacer(Modifier.width(4.dp))
                         Text("${c.devices}", style = MaterialTheme.typography.titleMedium)
                     }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val busy = c.conn == Conn.Connecting || c.conn == Conn.Reconnecting ||
-                        (c.conn == Conn.Open && c.p2p.summary == CHECKING_P2P)
-                    if (busy) ContainedLoadingIndicator(Modifier.size(28.dp))
-                    val status = when (c.conn) {
-                        Conn.Open -> if (c.devices <= 1) "Waiting for others" else c.p2p.summary.orEmpty()
-                        Conn.Connecting -> "Connecting…"
-                        Conn.Reconnecting -> "Reconnecting…"
-                        Conn.Failed -> "Disconnected"
-                        Conn.Idle -> ""
-                    }
-                    if (status.isNotEmpty()) Text(status, style = MaterialTheme.typography.bodyMedium)
-                    if (c.conn == Conn.Failed) Action(Icons.Filled.Refresh, "Retry") { c.retry() }
                 }
             }
         }
