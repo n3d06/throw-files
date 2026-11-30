@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -320,12 +321,8 @@ class ThrowClient(private val app: Context) {
                     return
                 }
                 if (offers.any { it.id == id }) return
-                val offer = Offer(
-                    id,
-                    msg.optString("name").ifBlank { "download" },
-                    msg.optString("fileType").ifBlank { "application/octet-stream" },
-                    size,
-                )
+                val name = msg.optString("name").ifBlank { "download" }
+                val offer = Offer(id, name, typeFor(name, msg.optString("fileType")), size)
                 offers.add(offer)
                 onOffer(offer)
             }
@@ -444,6 +441,17 @@ class ThrowClient(private val app: Context) {
     }
 
     private fun parseHash(s: String) = s.takeIf { Regex("^[0-9a-f]{64}$").matches(it) }
+
+    /**
+     * The sender's type, or one guessed from the name when it has none. Browsers
+     * often send .apk and other files as "application/octet-stream", which no
+     * app on Android offers to open.
+     */
+    private fun typeFor(name: String, claimed: String): String {
+        if (claimed.isNotBlank() && claimed != "application/octet-stream") return claimed
+        val ext = name.substringAfterLast('.', "").lowercase()
+        return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
+    }
 
     private fun saveToDownloads(file: File, name: String, type: String): Uri {
         val resolver = app.contentResolver
