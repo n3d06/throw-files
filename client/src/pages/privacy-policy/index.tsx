@@ -31,9 +31,9 @@ const PrivacyPolicy = () => {
               <Divider />
 
               <Section>
-                <h2>How ThrowMyFile works</h2>
+                <h2>How ThrowFiles works</h2>
                 <p>
-                  ThrowMyFile moves a file from one browser to another without
+                  ThrowFiles moves a file from one browser to another without
                   ever saving it. There are two ways a file can travel, chosen
                   by the Auto / P2P / Relay switch:
                 </p>
@@ -133,7 +133,7 @@ const PrivacyPolicy = () => {
               <Section>
                 <h2>Contact</h2>
                 <p>
-                  ThrowMyFile is open source, so you can verify all of the above
+                  ThrowFiles is open source, so you can verify all of the above
                   by reading the code rather than taking our word for it. If
                   something here does not match what you find, that is a bug and
                   we want to hear about it — open an issue on{" "}
@@ -151,7 +151,7 @@ const PrivacyPolicy = () => {
               <Divider />
 
               <Colophon>
-                ThrowMyFile &copy; {new Date().getFullYear()} · Direct. Private.
+                ThrowFiles &copy; {new Date().getFullYear()} · Direct. Private.
                 Nothing stored.
               </Colophon>
             </Stack>

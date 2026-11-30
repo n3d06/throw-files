@@ -66,6 +66,17 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.FloatingActionButtonMenu
+import androidx.compose.material3.FloatingActionButtonMenuItem
+import androidx.compose.material3.HorizontalFloatingToolbar
+import androidx.compose.material3.ToggleFloatingActionButton
+import androidx.compose.material3.ToggleFloatingActionButtonDefaults.animateIcon
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
@@ -95,6 +106,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -208,12 +221,16 @@ private fun Screen(vm: MainViewModel) {
         val raw = result.contents ?: return@rememberLauncherForActivityResult // cancelled
         val fromLink = runCatching { Uri.parse(raw).getQueryParameter("channel") }.getOrNull()
         val code = ChannelCode.normalize(fromLink ?: raw)
-        if (ChannelCode.isValid(code)) c.join(code) else c.notice = "Not a ThrowMyFile QR code"
+        if (ChannelCode.isValid(code)) c.join(code) else c.notice = "Not a ThrowFiles QR code"
     }
+    val channel = c.channel
+    var showQr by rememberSaveable { mutableStateOf(false) }
+    // Text shared into the app opens the text sheet straight away.
+    var showText by rememberSaveable { mutableStateOf(vm.sharedText.isNotEmpty()) }
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("ThrowMyFile") },
+                title = { Text("ThrowFiles") },
                 actions = {
                     Action(Icons.Filled.QrCodeScanner, "Scan QR code") {
                         scan.launch(ScanOptions()
@@ -227,25 +244,117 @@ private fun Screen(vm: MainViewModel) {
         },
         snackbarHost = { SnackbarHost(snack) },
     ) { pad ->
-        LazyColumn(
-            Modifier.padding(pad).fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item { ChannelCard(c) }
-            if (c.channel != null) item { SendCard(vm) }
-            items(c.offers, key = { "offer-" + it.id }) { OfferCard(c, it) }
-            items(c.transfers, key = { it.id }) { TransferRow(c, it) }
-            items(c.texts) { TextRow(it) }
+        Box(Modifier.padding(pad).fillMaxSize()) {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                // Room at the bottom so the toolbar and send button never cover the last item.
+                contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 112.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item(key = "channel") { ChannelCard(c, Modifier.animateItem()) }
+                if (channel != null && vm.shared.isNotEmpty()) item(key = "shared") { SharedCard(vm, Modifier.animateItem()) }
+                items(c.offers, key = { "offer-" + it.id }) { OfferCard(c, it, Modifier.animateItem()) }
+                items(c.transfers, key = { it.id }) { TransferRow(c, it, Modifier.animateItem()) }
+                items(c.texts, key = { it.key }) { TextRow(it, Modifier.animateItem()) }
+            }
+            if (channel != null) HorizontalFloatingToolbar(
+                expanded = true,
+                modifier = Modifier.align(Alignment.BottomStart).padding(16.dp),
+            ) {
+                Action(Icons.Filled.QrCode2, "Show QR code") { showQr = true }
+                Action(Icons.Filled.Share, "Share link") {
+                    val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_TEXT, "$SITE/?channel=$channel")
+                    ctx.startActivity(Intent.createChooser(send, null))
+                }
+                Action(Icons.AutoMirrored.Filled.Logout, "Leave channel") { c.leave() }
+            }
+            // Here rather than Scaffold's FAB slot, which only takes touches inside the
+            // button itself, so the menu's items above it could not be tapped.
+            if (channel != null) SendMenu(c, Modifier.align(Alignment.BottomEnd)) { showText = true }
         }
+    }
+    if (showQr && channel != null) ModalBottomSheet(onDismissRequest = { showQr = false }) {
+        val qr = remember(channel) { qrBitmap("$SITE/?channel=$channel") }
+        Image(
+            qr,
+            contentDescription = "QR code for channel $channel",
+            filterQuality = FilterQuality.None,
+            modifier = Modifier.size(280.dp).padding(bottom = 24.dp).align(Alignment.CenterHorizontally),
+        )
+    }
+    if (showText && channel != null) ModalBottomSheet(onDismissRequest = { showText = false }) {
+        val send = {
+            c.sendText(vm.sharedText)
+            vm.sharedText = ""
+            showText = false
+        }
+        // Open with the keyboard up, ready to type.
+        val focus = remember { FocusRequester() }
+        LaunchedEffect(Unit) { focus.requestFocus() }
+        OutlinedTextField(
+            value = vm.sharedText,
+            onValueChange = { vm.sharedText = it.take(MAX_TEXT_CHARS) },
+            placeholder = { Text("Text or link") },
+            maxLines = 6,
+            trailingIcon = {
+                Action(Icons.AutoMirrored.Filled.Send, "Send text", c.conn == Conn.Open && vm.sharedText.isNotBlank(), send)
+            },
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 32.dp)
+                .focusRequester(focus),
+        )
     }
 }
 
+/** The send button: opens into Photos, Files and Text. */
+@Composable
+private fun SendMenu(c: ThrowClient, modifier: Modifier, onText: () -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
+        if (it.isNotEmpty()) c.sendFiles(it)
+    }
+    // The system photo picker: gallery view, several at once, no storage permission.
+    val pickMedia = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) {
+        if (it.isNotEmpty()) c.sendFiles(it)
+    }
+    FloatingActionButtonMenu(
+        expanded = expanded,
+        modifier = modifier,
+        button = {
+            ToggleFloatingActionButton(checked = expanded, onCheckedChange = { expanded = it }) {
+                val icon = if (checkedProgress > 0.5f) Icons.Filled.Close else Icons.AutoMirrored.Filled.Send
+                Icon(
+                    icon,
+                    contentDescription = if (expanded) "Close" else "Send",
+                    modifier = Modifier.animateIcon({ checkedProgress }),
+                )
+            }
+        },
+    ) {
+        FloatingActionButtonMenuItem(
+            onClick = {
+                expanded = false
+                pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+            },
+            icon = { Icon(Icons.Filled.Image, contentDescription = null) },
+            text = { Text("Photos") },
+        )
+        FloatingActionButtonMenuItem(
+            onClick = { expanded = false; pick.launch(arrayOf("*/*")) },
+            icon = { Icon(Icons.Filled.AttachFile, contentDescription = null) },
+            text = { Text("Files") },
+        )
+        FloatingActionButtonMenuItem(
+            onClick = { expanded = false; onText() },
+            icon = { Icon(Icons.Filled.TextFields, contentDescription = null) },
+            text = { Text("Text") },
+        )
+    }
+}
 
 @Composable
-private fun ChannelCard(c: ThrowClient) {
-    val ctx = LocalContext.current
-    Card(Modifier.fillMaxWidth()) {
+private fun ChannelCard(c: ThrowClient, modifier: Modifier) {
+    Card(modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val channel = c.channel
             if (channel == null) {
@@ -275,32 +384,21 @@ private fun ChannelCard(c: ThrowClient) {
                 }
             } else {
                 val clipboard = LocalClipboardManager.current
-                var showQr by rememberSaveable { mutableStateOf(false) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(channel, style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Monospace)
+                    Text(
+                        channel,
+                        style = MaterialTheme.typography.headlineLargeEmphasized,
+                        fontFamily = FontFamily.Monospace,
+                    )
                     Action(Icons.Filled.ContentCopy, "Copy code") {
                         clipboard.setText(AnnotatedString(channel))
                         c.notice = "Copied"
                     }
-                    Spacer(Modifier.weight(1f))
-                    Action(Icons.Filled.QrCode2, "Show QR code") { showQr = true }
-                    Action(Icons.Filled.Share, "Share link") {
-                        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                            .putExtra(Intent.EXTRA_TEXT, "$SITE/?channel=$channel")
-                        ctx.startActivity(Intent.createChooser(send, null))
-                    }
-                    Action(Icons.AutoMirrored.Filled.Logout, "Leave channel") { c.leave() }
                 }
-                if (showQr) ModalBottomSheet(onDismissRequest = { showQr = false }) {
-                    val qr = remember(channel) { qrBitmap("$SITE/?channel=$channel") }
-                    Image(
-                        qr,
-                        contentDescription = "QR code for channel $channel",
-                        filterQuality = FilterQuality.None,
-                        modifier = Modifier.size(280.dp).padding(bottom = 24.dp).align(Alignment.CenterHorizontally),
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val busy = c.conn == Conn.Connecting || c.conn == Conn.Reconnecting ||
+                        (c.conn == Conn.Open && c.p2p.summary == CHECKING_P2P)
+                    if (busy) ContainedLoadingIndicator(Modifier.size(28.dp))
                     val status = when (c.conn) {
                         Conn.Open -> listOfNotNull(
                             if (c.devices <= 1) "Waiting for others" else "${c.devices} devices",
@@ -319,71 +417,27 @@ private fun ChannelCard(c: ThrowClient) {
     }
 }
 
+/** Files shared into the app from another app, waiting to be sent. */
 @Composable
-private fun SendCard(vm: MainViewModel) {
+private fun SharedCard(vm: MainViewModel, modifier: Modifier) {
     val c = vm.client
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
-        if (it.isNotEmpty()) c.sendFiles(it)
-    }
-    // The system photo picker: gallery view, several at once, no storage permission.
-    val pickMedia = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) {
-        if (it.isNotEmpty()) c.sendFiles(it)
-    }
-    val open = c.conn == Conn.Open
-    val sendText = { c.sendText(vm.sharedText); vm.sharedText = "" }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (vm.shared.isNotEmpty()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${vm.shared.size} shared", Modifier.weight(1f))
-                    FilledIconButton(shapes = IconButtonDefaults.shapes(), enabled = open, onClick = { c.sendFiles(vm.shared.toList()); vm.shared.clear() }) {
-                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send shared files")
-                    }
-                    Action(Icons.Filled.Close, "Discard shared files") { vm.shared.clear() }
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    shapes = ButtonDefaults.shapes(),
-                    enabled = open,
-                    onClick = { pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
-                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(Icons.Filled.Image, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text("Photos")
-                }
-                Button(
-                    shapes = ButtonDefaults.shapes(),
-                    enabled = open,
-                    onClick = { pick.launch(arrayOf("*/*")) },
-                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(Icons.Filled.AttachFile, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text("Files")
-                }
-            }
-            OutlinedTextField(
-                value = vm.sharedText,
-                onValueChange = { vm.sharedText = it.take(MAX_TEXT_CHARS) },
-                placeholder = { Text("Text or link") },
-                maxLines = 5,
-                trailingIcon = {
-                    Action(Icons.AutoMirrored.Filled.Send, "Send text", open && vm.sharedText.isNotBlank(), sendText)
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
+    Card(modifier.fillMaxWidth()) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("${vm.shared.size} shared", Modifier.weight(1f))
+            Action(Icons.Filled.Close, "Discard shared files") { vm.shared.clear() }
+            FilledIconButton(
+                shapes = IconButtonDefaults.shapes(),
+                enabled = c.conn == Conn.Open,
+                onClick = { c.sendFiles(vm.shared.toList()); vm.shared.clear() },
+            ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send shared files") }
         }
     }
 }
 
 @Composable
-private fun OfferCard(c: ThrowClient, o: Offer) {
+private fun OfferCard(c: ThrowClient, o: Offer, modifier: Modifier) {
     val ctx = LocalContext.current
-    Card(Modifier.fillMaxWidth()) {
+    Card(modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Download, contentDescription = "Incoming file")
             Spacer(Modifier.width(12.dp))
@@ -391,14 +445,42 @@ private fun OfferCard(c: ThrowClient, o: Offer) {
                 Text(o.name, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(Formatter.formatShortFileSize(ctx, o.size), style = MaterialTheme.typography.bodySmall)
             }
-            OutlinedIconButton(shapes = IconButtonDefaults.shapes(), onClick = { c.decline(o) }) { Icon(Icons.Filled.Close, contentDescription = "Decline") }
-            FilledIconButton(shapes = IconButtonDefaults.shapes(), onClick = { c.accept(o) }) { Icon(Icons.Filled.Check, contentDescription = "Accept") }
+            // A pressed button widens and its neighbour gives way.
+            ButtonGroup(
+                overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
+                modifier = Modifier.width(120.dp),
+            ) {
+                customItem(
+                    buttonGroupContent = {
+                        val press = remember { MutableInteractionSource() }
+                        OutlinedIconButton(
+                            onClick = { c.decline(o) },
+                            shapes = IconButtonDefaults.shapes(),
+                            interactionSource = press,
+                            modifier = Modifier.weight(1f).animateWidth(press),
+                        ) { Icon(Icons.Filled.Close, contentDescription = "Decline") }
+                    },
+                    menuContent = {},
+                )
+                customItem(
+                    buttonGroupContent = {
+                        val press = remember { MutableInteractionSource() }
+                        FilledIconButton(
+                            onClick = { c.accept(o) },
+                            shapes = IconButtonDefaults.shapes(),
+                            interactionSource = press,
+                            modifier = Modifier.weight(1f).animateWidth(press),
+                        ) { Icon(Icons.Filled.Check, contentDescription = "Accept") }
+                    },
+                    menuContent = {},
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun TransferRow(c: ThrowClient, t: Transfer) {
+private fun TransferRow(c: ThrowClient, t: Transfer, modifier: Modifier) {
     val ctx = LocalContext.current
     val open = { uri: Uri ->
         try {
@@ -409,7 +491,7 @@ private fun TransferRow(c: ThrowClient, t: Transfer) {
         }
     }
     val size = { b: Long -> Formatter.formatShortFileSize(ctx, b) }
-    Card(Modifier.fillMaxWidth()) {
+    Card(modifier.fillMaxWidth()) {
         Column {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 // Waiting for an answer or the first byte: the morphing loading shape.
@@ -452,9 +534,9 @@ private fun TransferRow(c: ThrowClient, t: Transfer) {
 }
 
 @Composable
-private fun TextRow(m: TextMsg) {
+private fun TextRow(m: TextMsg, modifier: Modifier) {
     val clipboard = LocalClipboardManager.current
-    Card(Modifier.fillMaxWidth()) {
+    Card(modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 if (m.incoming) Icons.Filled.Download else Icons.Filled.Upload,

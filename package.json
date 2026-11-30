@@ -1,7 +1,7 @@
 {
-  "name": "throwmyfile",
+  "name": "throwfiles",
   "version": "1.0.0",
-  "description": "ThrowMyFile - relayed browser-to-browser file transfer on Cloudflare Workers + Durable Objects",
+  "description": "ThrowFiles - relayed browser-to-browser file transfer on Cloudflare Workers + Durable Objects",
   "scripts": {
     "dev": "npm run dev --prefix client",
     "dev:worker": "npx wrangler dev",

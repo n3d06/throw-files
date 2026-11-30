@@ -60,4 +60,4 @@ design-system/
 client-rsbuild/
 
 .wrangler
-ThrowMyFile*.apk
+ThrowFiles*.apk

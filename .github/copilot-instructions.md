@@ -1,4 +1,4 @@
-# ThrowMyFile – Copilot Instructions
+# ThrowFiles – Copilot Instructions
 
 ## What this project is
 

@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "ThrowMyFile",
-  "short_name": "ThrowMyFile",
+  "name": "ThrowFiles",
+  "short_name": "ThrowFiles",
   "description": "Send files straight from one browser to another. Nothing is stored on a server.",
   "start_url": "/",
   "scope": "/",

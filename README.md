@@ -1,9 +1,9 @@
-# ThrowMyFile
+# ThrowFiles
 
 Live: [https://tf.n3d.site](https://tf.n3d.site)
 · Source: [github.com/n3d06/throw-files](https://github.com/n3d06/throw-files)
 
-ThrowMyFile moves files between browsers without ever storing them. Open the
+ThrowFiles moves files between browsers without ever storing them. Open the
 site on two devices, put the same channel code into both (or scan the QR code),
 and send.
 

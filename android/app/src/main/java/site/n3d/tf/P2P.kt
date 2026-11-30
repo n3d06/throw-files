@@ -46,6 +46,8 @@ private const val FILE_LABEL = "file:"
 
 /** Message size every WebRTC stack accepts. */
 const val P2P_CHUNK_BYTES = 64 * 1024
+/** The summary while a check runs; the UI shows a loading indicator next to it. */
+const val CHECKING_P2P = "Checking P2P…"
 /** Pause sending above this much queued data (the native queue tops out at 16 MB). */
 const val P2P_HIGH_WATER = 8L * 1024 * 1024
 
@@ -388,7 +390,7 @@ class PeerLinks(
         val states = peers.values.map { it.state }
         summary = when {
             states.isEmpty() -> null
-            State.Checking in states -> "Checking P2P…"
+            State.Checking in states -> CHECKING_P2P
             states.all { it == State.Failed } -> "Relay only"
             State.Failed in states -> "P2P ready (${states.count { it == State.Ok }}/${states.size})"
             else -> "P2P ready"

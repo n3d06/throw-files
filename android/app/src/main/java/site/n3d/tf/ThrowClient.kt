@@ -73,7 +73,7 @@ class Transfer(val id: String, val name: String, val type: String, val size: Lon
 
 data class Offer(val id: String, val name: String, val type: String, val size: Long)
 
-data class TextMsg(val text: String, val incoming: Boolean)
+data class TextMsg(val text: String, val incoming: Boolean, val key: String = UUID.randomUUID().toString())
 
 private enum class Path { Relay, P2P }
 
@@ -88,7 +88,7 @@ private class Incoming(val t: Transfer, val file: File, val out: OutputStream, v
 private class Answer(val kind: String, val p2p: Boolean = false, val from: String? = null)
 
 /**
- * Client for the ThrowMyFile Worker (worker/channel.ts), with the same
+ * Client for the ThrowFiles Worker (worker/channel.ts), with the same
  * protocol as the web client: offer → accept → bytes → done. Bytes go over a
  * direct WebRTC link when one works (P2P.kt), otherwise over the relay
  * (file-start → binary frames → file-done). This is the web's "Auto" mode;

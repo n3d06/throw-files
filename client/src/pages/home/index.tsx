@@ -498,7 +498,7 @@ export const Home = memo(() => {
         const blob = await zip.generateAsync({ type: "blob" });
         const archive = new File(
           [blob],
-          `throwmyfile-${Date.now()}.zip`,
+          `throwfiles-${Date.now()}.zip`,
           { type: "application/zip" },
         ) as SubmitFile;
         archive.compressed = true;
@@ -1249,7 +1249,7 @@ export const Home = memo(() => {
     if (navigator.share) {
       try {
         await navigator.share({
-          title: "ThrowMyFile",
+          title: "ThrowFiles",
           text: "Share files instantly",
           url,
         });
@@ -1860,7 +1860,7 @@ export const Home = memo(() => {
 
         <S.Footer>
           <S.FooterLinks>
-            <span>© {new Date().getFullYear()} ThrowMyFile</span>
+            <span>© {new Date().getFullYear()} ThrowFiles</span>
             <S.FooterLink href="/privacy-policy">Privacy</S.FooterLink>
             <S.FooterLink
               href="https://github.com/n3d06/throw-files"

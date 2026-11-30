@@ -1,4 +1,4 @@
-# ThrowMyFile Client
+# ThrowFiles Client
 
 React 18 frontend, built with [Rsbuild](https://rsbuild.dev/).
 
