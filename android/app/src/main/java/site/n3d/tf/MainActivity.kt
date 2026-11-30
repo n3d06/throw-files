@@ -108,6 +108,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -338,6 +341,7 @@ private fun CopyButton(text: String, label: String) {
 private fun Screen(vm: MainViewModel) {
     val c = vm.client
     val ctx = LocalContext.current
+    val focusManager = LocalFocusManager.current
     val snack = remember { SnackbarHostState() }
     LaunchedEffect(c.notice) {
         c.notice?.let { c.notice = null; snack.showSnackbar(it) }
@@ -385,7 +389,8 @@ private fun Screen(vm: MainViewModel) {
         },
         snackbarHost = { SnackbarHost(snack) },
     ) { pad ->
-        Box(Modifier.padding(pad).fillMaxSize()) {
+        // A tap on empty space closes the keyboard, as on any form.
+        Box(Modifier.padding(pad).fillMaxSize().pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } }) {
             LazyColumn(
                 Modifier.fillMaxSize(),
                 // Room at the bottom so the toolbar and send button never cover the last item.
