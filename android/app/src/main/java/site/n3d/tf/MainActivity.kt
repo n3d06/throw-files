@@ -122,6 +122,8 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -221,14 +223,36 @@ private fun Action(icon: ImageVector, label: String, enabled: Boolean = true, on
         Icon(icon, contentDescription = label)
     }
 
-/** The app name with its mark: a send arrow in a cookie shape, "Throw" in the brand colour. */
+/** Shapes the logo cycles through while it doesn't know the connection state yet. */
+private val BusyShapes = listOf(
+    MaterialShapes.Cookie9Sided,
+    MaterialShapes.Flower,
+    MaterialShapes.Clover4Leaf,
+    MaterialShapes.SoftBurst,
+)
+
+/** Whether the connection or the P2P check is still being worked out. */
+private fun ThrowClient.busy() = channel != null && (
+    conn == Conn.Connecting || conn == Conn.Reconnecting ||
+        (conn == Conn.Open && devices > 1 && p2p.summary == CHECKING_P2P)
+    )
+
+/**
+ * The app name with its mark: a send arrow in a cookie shape, "Throw" in the
+ * brand colour. While [busy], the cookie keeps morphing into other shapes:
+ * the logo is the loading indicator.
+ */
 @Composable
-private fun Logo() {
+private fun Logo(busy: Boolean) {
     val scheme = MaterialTheme.colorScheme
-    Box(
-        Modifier.size(36.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(scheme.primary),
-        contentAlignment = Alignment.Center,
-    ) {
+    Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+        Crossfade(busy, label = "logo") { morphing ->
+            Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                // The indicator draws its shape at about 4/5 of its size: 46 dp gives a 36 dp shape.
+                if (morphing) LoadingIndicator(Modifier.requiredSize(46.dp), color = scheme.primary, polygons = BusyShapes)
+                else Box(Modifier.fillMaxSize().clip(MaterialShapes.Cookie9Sided.toShape()).background(scheme.primary))
+            }
+        }
         Icon(
             Icons.AutoMirrored.Filled.Send,
             contentDescription = null,
@@ -251,21 +275,20 @@ private val P2pGreen = Color(0xFF34A853)
 private val RelayAmber = Color(0xFFF9AB00)
 
 /**
- * Connection and P2P state as a small pill: a coloured dot (or the loading
- * shape while busy) and one word. Tapping it while offline retries.
+ * Connection and P2P state as a small pill: a coloured dot and one word.
+ * While busy the logo animates instead. Tapping it while offline retries.
  */
 @Composable
 private fun Status(c: ThrowClient) {
     if (c.channel == null) return
     val scheme = MaterialTheme.colorScheme
     val summary = c.p2p.summary
-    // dot == null means busy: show the loading shape instead.
     val (dot, label) = when {
-        c.conn == Conn.Connecting || c.conn == Conn.Reconnecting -> null to "Connecting"
+        c.conn == Conn.Connecting || c.conn == Conn.Reconnecting -> scheme.primary to "Connecting"
         c.conn == Conn.Failed -> scheme.error to "Offline"
         c.conn != Conn.Open -> return
         c.devices <= 1 -> scheme.outline to "Waiting"
-        summary == CHECKING_P2P -> null to "Checking"
+        summary == CHECKING_P2P -> scheme.primary to "Checking"
         summary?.startsWith("P2P ready") == true -> P2pGreen to "P2P"
         else -> RelayAmber to "Relay"
     }
@@ -276,8 +299,7 @@ private fun Status(c: ThrowClient) {
         modifier = Modifier.clickable(enabled = offline, onClickLabel = "Retry") { c.retry() },
     ) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (dot == null) LoadingIndicator(Modifier.size(16.dp))
-            else Box(Modifier.size(8.dp).background(dot, CircleShape))
+            Box(Modifier.size(8.dp).background(dot, CircleShape))
             Spacer(Modifier.width(6.dp))
             Text(label, style = MaterialTheme.typography.labelLarge)
             if (offline) {
@@ -345,7 +367,7 @@ private fun Screen(vm: MainViewModel) {
             TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Logo()
+                        Logo(c.busy())
                         Spacer(Modifier.width(12.dp))
                         Status(c)
                     }
