@@ -19,8 +19,8 @@ android {
         // 29: received files go to Downloads through MediaStore, no storage permission.
         minSdk 29
         targetSdk 35
-        versionCode 3
-        versionName "3.0"
+        versionCode 4
+        versionName "3.1"
     }
     // WebRTC is native code, so one APK per CPU type keeps each small;
     // the universal APK runs everywhere. x86_64 is only for the emulator.
