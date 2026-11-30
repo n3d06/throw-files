@@ -24,6 +24,7 @@ import {
   CheckCircle,
   Check,
   Send,
+  Smartphone,
 } from "lucide-react";
 import { Modal } from "../../components/modal";
 import { Tooltip } from "../../components/tooltip";
@@ -1862,6 +1863,14 @@ export const Home = memo(() => {
           <S.FooterLinks>
             <span>© {new Date().getFullYear()} ThrowFiles</span>
             <S.FooterLink href="/privacy-policy">Privacy</S.FooterLink>
+            <S.FooterLink
+              href="https://github.com/n3d06/throw-files/releases/latest"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Smartphone size={14} aria-hidden="true" />
+              Android app
+            </S.FooterLink>
             <S.FooterLink
               href="https://github.com/n3d06/throw-files"
               target="_blank"
