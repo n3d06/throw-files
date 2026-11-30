@@ -19,6 +19,25 @@ interface ChunkHeader {
   compressed: boolean;
 }
 
+/**
+ * Optional on a file-offer: the file is one of several sent together, so a
+ * receiver can answer once for all of them. Must match parseBatch in
+ * client/src/utils/transfer.ts. Anything malformed is dropped, and the offer
+ * then goes out as a single file.
+ */
+function batchFields(msg: { [key: string]: unknown }): {
+  batch?: string;
+  batchCount?: number;
+  batchSize?: number;
+} {
+  const batch = msg.batch;
+  const count = Number(msg.batchCount);
+  const size = Number(msg.batchSize);
+  if (typeof batch !== "string" || !/^[A-Za-z0-9-]{1,64}$/.test(batch)) return {};
+  if (!Number.isInteger(count) || count < 2 || count > 1000 || !(size > 0)) return {};
+  return { batch, batchCount: count, batchSize: size };
+}
+
 /** Most devices allowed on one channel; stops a guessed code from being flooded. */
 const MAX_CHANNEL_SOCKETS = 8;
 
@@ -195,6 +214,7 @@ export class ThrowFilesChannel {
             fileType: String(msg.fileType ?? "").slice(0, 255),
             size: Number(msg.size ?? 0),
             compressed: Boolean(msg.compressed),
+            ...batchFields(msg),
           },
           ws,
         );

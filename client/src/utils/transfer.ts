@@ -117,3 +117,24 @@ export function wouldExceedExpectedSize(
 ): boolean {
   return bytesReceived + incomingBytes > expectedSize;
 }
+
+/** Several files sent together; the receiver answers once for all of them. */
+export interface Batch {
+  id: string;
+  count: number;
+  /** Bytes in all the batch's files. */
+  size: number;
+}
+
+/**
+ * The batch an offer belongs to, if it names a well-formed one. Must match
+ * batchFields in worker/channel.ts. Without one, the offer is a single file.
+ */
+export function parseBatch(msg: { [key: string]: unknown }): Batch | undefined {
+  const { batch } = msg;
+  const count = Number(msg.batchCount);
+  const size = Number(msg.batchSize);
+  if (typeof batch !== "string" || !/^[A-Za-z0-9-]{1,64}$/.test(batch)) return undefined;
+  if (!Number.isInteger(count) || count < 2 || count > 1000 || !(size > 0)) return undefined;
+  return { id: batch, count, size };
+}

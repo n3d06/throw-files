@@ -585,8 +585,9 @@ private fun OfferCard(c: ThrowClient, o: Offer, modifier: Modifier) {
             Icon(Icons.Filled.Download, contentDescription = "Incoming file")
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(o.name, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(Formatter.formatShortFileSize(ctx, o.size), style = MaterialTheme.typography.bodySmall)
+                val b = o.batch
+                Text(if (b != null) "${b.count} files" else o.name, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(Formatter.formatShortFileSize(ctx, b?.size ?: o.size), style = MaterialTheme.typography.bodySmall)
             }
             // A pressed button widens and its neighbour gives way.
             ButtonGroup(

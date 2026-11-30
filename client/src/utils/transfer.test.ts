@@ -13,6 +13,7 @@ import {
   pickChunkSize,
   textSendProblem,
   wouldExceedExpectedSize,
+  parseBatch,
 } from "./transfer";
 
 describe("isPreviewableImage", () => {
@@ -147,5 +148,22 @@ describe("wouldExceedExpectedSize", () => {
 
   test("rejects a chunk that overshoots the declared size", () => {
     expect(wouldExceedExpectedSize(900, 101, 1000)).toBe(true);
+  });
+});
+
+describe("parseBatch", () => {
+  test("reads a well-formed batch", () => {
+    expect(parseBatch({ batch: "b-1", batchCount: 6, batchSize: 1200 })).toEqual({
+      id: "b-1",
+      count: 6,
+      size: 1200,
+    });
+  });
+
+  test("ignores a missing or malformed one", () => {
+    expect(parseBatch({})).toBeUndefined();
+    expect(parseBatch({ batch: "b", batchCount: 1, batchSize: 10 })).toBeUndefined();
+    expect(parseBatch({ batch: "../x", batchCount: 3, batchSize: 10 })).toBeUndefined();
+    expect(parseBatch({ batch: "b", batchCount: 3, batchSize: 0 })).toBeUndefined();
   });
 });

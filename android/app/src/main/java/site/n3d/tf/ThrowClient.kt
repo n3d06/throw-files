@@ -75,7 +75,10 @@ class Transfer(val id: String, val name: String, val type: String, val size: Lon
     @Volatile var cancelled = false
 }
 
-data class Offer(val id: String, val name: String, val type: String, val size: Long)
+/** Several files sent together: the receiver answers once for all [count] of them. */
+data class Batch(val id: String, val count: Int, val size: Long)
+
+data class Offer(val id: String, val name: String, val type: String, val size: Long, val batch: Batch? = null)
 
 data class TextMsg(val text: String, val incoming: Boolean, val key: String = UUID.randomUUID().toString())
 
@@ -158,6 +161,9 @@ class ThrowClient(private val app: Context) {
     private val declines = HashMap<String, Int>()
     private val incoming = HashMap<String, Incoming>()
     private val sendLock = Mutex()
+    /** Batches this device said yes or no to: their other files get the same answer. */
+    private val acceptedBatches = HashSet<String>()
+    private val declinedBatches = HashSet<String>()
 
     // ── Public API (safe from any thread) ───────────────────────────────────
 
@@ -203,6 +209,7 @@ class ThrowClient(private val app: Context) {
 
     fun accept(offer: Offer) = scope.launch {
         if (!offers.remove(offer)) return@launch
+        offer.batch?.let { acceptedBatches.add(it.id) }
         onOfferGone(offer.id)
         val t = Transfer(offer.id, offer.name, offer.type, offer.size, outgoing = false)
         addTransfer(t)
@@ -233,6 +240,7 @@ class ThrowClient(private val app: Context) {
 
     fun decline(offer: Offer) = scope.launch {
         if (!offers.remove(offer)) return@launch
+        offer.batch?.let { declinedBatches.add(it.id) }
         onOfferGone(offer.id)
         emit(JSONObject().put("type", "file-decline").put("id", offer.id))
     }
@@ -254,10 +262,27 @@ class ThrowClient(private val app: Context) {
         addText(TextMsg(text, incoming = false))
     }
 
-    /** Offer each file in turn; one transfer at a time, like the web client. */
+    /**
+     * Offer each file in turn, one transfer at a time. Several files go as a
+     * batch, so the receiver answers once; a no (or no answer) stops the rest.
+     */
     fun sendFiles(uris: List<Uri>) = scope.launch {
-        for (uri in uris) sendLock.withLock { sendOne(uri) }
+        sendLock.withLock {
+            val metas = uris.map { it to describe(it) }
+            val batch = if (uris.size > 1) {
+                Batch(UUID.randomUUID().toString(), uris.size, metas.sumOf { max(0L, it.second.second) })
+            } else null
+            for ((uri, meta) in metas) if (!sendOne(uri, meta, batch) && batch != null) break
+        }
     }
+
+    /** The file's display name and size (-1 when unknown). */
+    private suspend fun describe(uri: Uri): Pair<String, Long> = withContext(Dispatchers.IO) {
+        app.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use {
+            if (!it.moveToFirst()) null
+            else (it.getString(0) ?: "file") to (if (it.isNull(1)) -1L else it.getLong(1))
+        }
+    } ?: ("file" to -1L)
 
     // ── Socket ──────────────────────────────────────────────────────────────
 
@@ -361,9 +386,16 @@ class ThrowClient(private val app: Context) {
                 }
                 if (offers.any { it.id == id }) return
                 val name = msg.optString("name").ifBlank { "download" }
-                val offer = Offer(id, name, typeFor(name, msg.optString("fileType")), size)
+                val batch = msg.optString("batch").takeIf { it.isNotEmpty() && msg.optInt("batchCount") > 1 }
+                    ?.let { Batch(it, msg.optInt("batchCount"), msg.optLong("batchSize")) }
+                if (batch != null && batch.id in declinedBatches) {
+                    emit(JSONObject().put("type", "file-decline").put("id", id))
+                    return
+                }
+                val offer = Offer(id, name, typeFor(name, msg.optString("fileType")), size, batch)
                 offers.add(offer)
-                onOffer(offer)
+                // The rest of a batch the user already took comes in without asking again.
+                if (batch != null && batch.id in acceptedBatches) accept(offer) else onOffer(offer)
             }
             "file-accept" -> answers[id]?.complete(Answer(
                 "accept", msg.optBoolean("p2p"), msg.optString("from").takeIf { it.isNotEmpty() },
@@ -542,20 +574,16 @@ class ThrowClient(private val app: Context) {
 
     // ── Sending ─────────────────────────────────────────────────────────────
 
-    private suspend fun sendOne(uri: Uri) {
-        val resolver = app.contentResolver
-        val (name, size) = withContext(Dispatchers.IO) {
-            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use {
-                if (!it.moveToFirst()) null
-                else (it.getString(0) ?: "file") to (if (it.isNull(1)) -1L else it.getLong(1))
-            }
-        } ?: ("file" to -1L)
-        val type = resolver.getType(uri) ?: "application/octet-stream"
+    /** Offers and sends one file. Returns whether a receiver accepted it. */
+    private suspend fun sendOne(uri: Uri, meta: Pair<String, Long>, batch: Batch?): Boolean {
+        val (name, size) = meta
+        val type = app.contentResolver.getType(uri) ?: "application/octet-stream"
         when {
-            size <= 0 -> { notice = "$name is empty or its size is unknown."; return }
-            size > MAX_FILE_BYTES -> { notice = "$name is over the 5 GB limit."; return }
-            name.length > 255 -> { notice = "File names must be at most 255 characters."; return }
-            conn != Conn.Open -> { notice = "Not connected"; return }
+            // A file that can't be sent doesn't stop the rest of a batch.
+            size <= 0 -> { notice = "$name is empty or its size is unknown."; return true }
+            size > MAX_FILE_BYTES -> { notice = "$name is over the 5 GB limit."; return true }
+            name.length > 255 -> { notice = "File names must be at most 255 characters."; return true }
+            conn != Conn.Open -> { notice = "Not connected"; return false }
         }
 
         val id = UUID.randomUUID().toString()
@@ -563,6 +591,7 @@ class ThrowClient(private val app: Context) {
         addTransfer(t)
         val info = JSONObject().put("id", id).put("name", name).put("fileType", type).put("size", size)
             .put("compressed", false)
+        batch?.let { info.put("batch", it.id).put("batchCount", it.count).put("batchSize", it.size) }
 
         // Nothing is sent until a receiver accepts.
         val pending = CompletableDeferred<Answer>()
@@ -580,13 +609,14 @@ class ThrowClient(private val app: Context) {
                 else -> "Connection lost"
             }
             t.active = false
-            return
+            return false
         }
 
         // Auto: the live direct link to the receiver if it has one, else the relay.
         val pipe = if (answer.p2p) p2p.openChannel(answer.from, id, AUTO_CHECK_WAIT_MS) else null
-        if (t.cancelled) { pipe?.close(); return fail(t, "Cancelled") }
+        if (t.cancelled) { pipe?.close(); fail(t, "Cancelled"); return true }
         if (pipe != null) sendOverP2P(uri, t, pipe) else sendOverRelay(uri, t, info)
+        return true
     }
 
     private suspend fun sendOverRelay(uri: Uri, t: Transfer, info: JSONObject) {

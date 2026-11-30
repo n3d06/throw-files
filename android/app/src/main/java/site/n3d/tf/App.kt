@@ -65,8 +65,11 @@ class App : Application() {
         ) return
         val n = NotificationCompat.Builder(this, CHANNEL_OFFERS)
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle("Incoming file")
-            .setContentText("${offer.name} (${Formatter.formatShortFileSize(this, offer.size)}). Tap to accept or decline.")
+            .setContentTitle(offer.batch?.let { "${it.count} incoming files" } ?: "Incoming file")
+            .setContentText(
+                (offer.batch?.let { "${Formatter.formatShortFileSize(this, it.size)} in all" }
+                    ?: "${offer.name} (${Formatter.formatShortFileSize(this, offer.size)})") + ". Tap to accept or decline.",
+            )
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setContentIntent(openAppIntent())

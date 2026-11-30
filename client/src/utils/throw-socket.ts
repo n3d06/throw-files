@@ -8,6 +8,7 @@
 //   [uint32 big-endian: header byte length][header JSON][chunk bytes]
 
 import { parseHash } from "./integrity";
+import { parseBatch } from "./transfer";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type EventHandler = (data?: any) => void;
@@ -312,6 +313,7 @@ export class ThrowSocket {
           type: String(msg.fileType ?? ""),
           size: Number(msg.size ?? 0),
           compressed: Boolean(msg.compressed),
+          batch: parseBatch(msg),
         });
         break;
       case "file-accept":

@@ -50,9 +50,11 @@ import {
   isTransferComplete,
   textSendProblem,
   wouldExceedExpectedSize,
+  type Batch,
 } from "../../utils/transfer";
 import {
   canSaveToDisk,
+  MemorySink,
   openReceiveSink,
   type ReceiveSink,
 } from "../../utils/receive-sink";
@@ -113,6 +115,8 @@ interface IncomingOffer {
   type: string;
   size: number;
   compressed: boolean;
+  /** Set when the file is one of several sent together. */
+  batch?: Batch;
 }
 
 /**
@@ -227,6 +231,11 @@ export const Home = memo(() => {
   /** Files other devices want to send, oldest first; the first is prompted. */
   const [offers, setOffers] = useState<IncomingOffer[]>([]);
   const offersRef = useRef<IncomingOffer[]>([]);
+  /** Batches this user answered: their other files get the same answer. */
+  const acceptedBatches = useRef(new Set<string>());
+  const declinedBatches = useRef(new Set<string>());
+  /** acceptOffer for the socket handlers, which are registered only once. */
+  const autoAcceptRef = useRef<(offer: IncomingOffer) => void>(() => {});
   offersRef.current = offers;
   /** The save picker is open for the current offer. */
   const [accepting, setAccepting] = useState(false);
@@ -644,11 +653,13 @@ export const Home = memo(() => {
    * Closing the picker leaves the prompt open.
    */
   const acceptOffer = useCallback(
-    async (offer: IncomingOffer) => {
+    async (offer: IncomingOffer, auto = false) => {
       setAccepting(true);
       let sink: ReceiveSink | null;
       try {
-        sink = await openReceiveSink(offer.name);
+        // A batch stays in the tab: the save picker can only open on a click,
+        // and the batch's later files arrive with nobody clicking.
+        sink = offer.batch ? new MemorySink() : await openReceiveSink(offer.name);
       } catch (error) {
         addToast(
           "Can't save there",
@@ -661,8 +672,9 @@ export const Home = memo(() => {
       }
       if (!sink) return;
 
+      if (offer.batch) acceptedBatches.current.add(offer.batch.id);
       // The sender may have cancelled while the picker was open.
-      if (!offersRef.current.some((o) => o.id === offer.id)) {
+      if (!auto && !offersRef.current.some((o) => o.id === offer.id)) {
         sink.abort();
         addToast("No longer offered", `${offer.name} was withdrawn.`, "info");
         return;
@@ -700,7 +712,10 @@ export const Home = memo(() => {
     [addToast, armTimeout, upsertTransfer, probe],
   );
 
+  autoAcceptRef.current = (offer) => void acceptOffer(offer, true);
+
   const declineOffer = useCallback((offer: IncomingOffer) => {
+    if (offer.batch) declinedBatches.current.add(offer.batch.id);
     socket.emit("file-decline", { id: offer.id });
     setOffers((prev) => prev.filter((o) => o.id !== offer.id));
   }, []);
@@ -770,6 +785,19 @@ export const Home = memo(() => {
       // An implausible size never reaches the user: decline it outright.
       if (!(data.size > 0) || data.size > MAX_FILE_BYTES) {
         socket.emit("file-decline", { id: data.id });
+        return;
+      }
+      // The rest of a batch this user already answered gets the same answer.
+      if (data.batch && declinedBatches.current.has(data.batch.id)) {
+        socket.emit("file-decline", { id: data.id });
+        return;
+      }
+      if (data.batch && acceptedBatches.current.has(data.batch.id)) {
+        autoAcceptRef.current({
+          ...data,
+          name: data.name || "download",
+          type: data.type || "application/octet-stream",
+        });
         return;
       }
       vibrate();
@@ -1333,7 +1361,7 @@ export const Home = memo(() => {
       <Modal
         visible={offers.length > 0}
         onClose={() => offers[0] && !accepting && declineOffer(offers[0])}
-        title="Receive this file?"
+        title={offers[0]?.batch ? `Receive ${offers[0].batch.count} files?` : "Receive this file?"}
         width={440}
         footer={
           offers[0] && (
@@ -1350,7 +1378,7 @@ export const Home = memo(() => {
                 onClick={() => void acceptOffer(offers[0])}
                 loading={accepting}
               >
-                {canSaveToDisk() ? "Accept and choose where" : "Accept"}
+                {offers[0].batch ? "Accept all" : canSaveToDisk() ? "Accept and choose where" : "Accept"}
               </Button>
             </S.ModalFooter>
           )
@@ -1363,16 +1391,21 @@ export const Home = memo(() => {
                 <FileIcon size={20} />
               </S.FileIconWrapper>
               <S.FileNameText title={offers[0].name}>
-                {trimFileName(offers[0].name, 32)}
+                {offers[0].batch
+                  ? `${offers[0].batch.count} files`
+                  : trimFileName(offers[0].name, 32)}
               </S.FileNameText>
               {offers[0].compressed && <S.ZipBadge>ZIP</S.ZipBadge>}
-              <S.ReadySize>{formatFileSize(offers[0].size)}</S.ReadySize>
+              <S.ReadySize>{formatFileSize(offers[0].batch?.size ?? offers[0].size)}</S.ReadySize>
             </S.OfferFile>
             <p>
-              Another device on #{joinedChannel} wants to send you this file.{" "}
-              {canSaveToDisk()
-                ? "It will be written straight to the place you choose."
-                : "It will stay in this tab until you press Save."}
+              {offers[0].batch
+                ? `Another device on #${joinedChannel} wants to send you ${offers[0].batch.count} files. They will stay in this tab until you press Save.`
+                : `Another device on #${joinedChannel} wants to send you this file. ${
+                    canSaveToDisk()
+                      ? "It will be written straight to the place you choose."
+                      : "It will stay in this tab until you press Save."
+                  }`}
             </p>
             {offers.length > 1 && (
               <S.OfferQueue>
