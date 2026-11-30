@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
@@ -106,6 +107,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.material3.LocalContentColor
+import kotlinx.coroutines.delay
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.FilterQuality
@@ -197,6 +206,29 @@ private fun Action(icon: ImageVector, label: String, enabled: Boolean = true, on
     IconButton(onClick = onClick, shapes = IconButtonDefaults.shapes(), enabled = enabled) {
         Icon(icon, contentDescription = label)
     }
+
+/** Copies [text]; the icon turns into a check mark for a moment to show it worked. */
+@Composable
+private fun CopyButton(text: String, label: String) {
+    val clipboard = LocalClipboardManager.current
+    var copied by remember { mutableStateOf(false) }
+    LaunchedEffect(copied) {
+        if (copied) { delay(1500); copied = false }
+    }
+    IconButton(onClick = { clipboard.setText(AnnotatedString(text)); copied = true }, shapes = IconButtonDefaults.shapes()) {
+        AnimatedContent(
+            copied,
+            transitionSpec = { (scaleIn() + fadeIn()) togetherWith (scaleOut() + fadeOut()) },
+            label = "copy",
+        ) { done ->
+            Icon(
+                if (done) Icons.Filled.Check else Icons.Filled.ContentCopy,
+                contentDescription = if (done) "Copied" else label,
+                tint = if (done) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+            )
+        }
+    }
+}
 
 
 @Composable
@@ -383,16 +415,22 @@ private fun ChannelCard(c: ThrowClient, modifier: Modifier) {
                     }
                 }
             } else {
-                val clipboard = LocalClipboardManager.current
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         channel,
                         style = MaterialTheme.typography.headlineLargeEmphasized,
                         fontFamily = FontFamily.Monospace,
                     )
-                    Action(Icons.Filled.ContentCopy, "Copy code") {
-                        clipboard.setText(AnnotatedString(channel))
-                        c.notice = "Copied"
+                    CopyButton(channel, "Copy code")
+                    Spacer(Modifier.weight(1f))
+                    if (c.conn == Conn.Open) {
+                        Icon(
+                            Icons.Filled.Group,
+                            contentDescription = "Devices on this channel",
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("${c.devices}", style = MaterialTheme.typography.titleMedium)
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -400,16 +438,13 @@ private fun ChannelCard(c: ThrowClient, modifier: Modifier) {
                         (c.conn == Conn.Open && c.p2p.summary == CHECKING_P2P)
                     if (busy) ContainedLoadingIndicator(Modifier.size(28.dp))
                     val status = when (c.conn) {
-                        Conn.Open -> listOfNotNull(
-                            if (c.devices <= 1) "Waiting for others" else "${c.devices} devices",
-                            c.p2p.summary,
-                        ).joinToString(" · ")
+                        Conn.Open -> if (c.devices <= 1) "Waiting for others" else c.p2p.summary.orEmpty()
                         Conn.Connecting -> "Connecting…"
                         Conn.Reconnecting -> "Reconnecting…"
                         Conn.Failed -> "Disconnected"
                         Conn.Idle -> ""
                     }
-                    Text(status, style = MaterialTheme.typography.bodyMedium)
+                    if (status.isNotEmpty()) Text(status, style = MaterialTheme.typography.bodyMedium)
                     if (c.conn == Conn.Failed) Action(Icons.Filled.Refresh, "Retry") { c.retry() }
                 }
             }
@@ -535,7 +570,6 @@ private fun TransferRow(c: ThrowClient, t: Transfer, modifier: Modifier) {
 
 @Composable
 private fun TextRow(m: TextMsg, modifier: Modifier) {
-    val clipboard = LocalClipboardManager.current
     Card(modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(
@@ -544,7 +578,7 @@ private fun TextRow(m: TextMsg, modifier: Modifier) {
             )
             Spacer(Modifier.width(12.dp))
             SelectionContainer(Modifier.weight(1f)) { Text(m.text, maxLines = 12, overflow = TextOverflow.Ellipsis) }
-            Action(Icons.Filled.ContentCopy, "Copy text") { clipboard.setText(AnnotatedString(m.text)) }
+            CopyButton(m.text, "Copy text")
         }
     }
 }
