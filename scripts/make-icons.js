@@ -109,15 +109,15 @@ const vector = (w, vp, body) =>
 fs.mkdirSync(path.join(res, "drawable"), { recursive: true });
 
 // The launcher icon is glass: a blue glass cookie (gradient, light rim, soft
-// highlight and shadow) with the white arrow floating on it, on a pale tile.
+// highlight and a tight shadow) with the white arrow floating on it, on white.
 // Vectors can't blur or cast shadows, so both layers are PNGs: 432 px is
 // 108 dp at xxxhdpi, and lower densities scale it down.
 const COOKIE1024 = cookie(512, 345, 38, 180);
-/** tile: draw the pale background; mark: size of cookie and arrow, 0 for none. */
+/** tile: draw the white background; mark: size of cookie and arrow, 0 for none. */
 function glassSvg({ tile, mark }) {
   const body = mark === 0 ? "" : `
   <g transform="translate(512 512) scale(${mark}) translate(-512 -512)">
-    <path d="${COOKIE1024}" fill="${BLUE}" opacity=".35" transform="translate(0 30)" filter="url(#blur)"/>
+    <path d="${COOKIE1024}" fill="${BLUE}" opacity=".25" transform="translate(0 14)" filter="url(#shadow)"/>
     <path d="${COOKIE1024}" fill="url(#glass)"/>
     <g clip-path="url(#cookieClip)"><ellipse cx="390" cy="280" rx="320" ry="160" fill="#fff" opacity=".42" filter="url(#blur)"/></g>
     <path d="${COOKIE1024}" fill="none" stroke="url(#rim)" stroke-width="8"/>
@@ -125,13 +125,13 @@ function glassSvg({ tile, mark }) {
   </g>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
 <defs>
-  <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f8ff"/><stop offset="1" stop-color="#dde8fb"/></linearGradient>
+  <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="14"/></filter>
   <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8cff" stop-opacity=".92"/><stop offset="1" stop-color="${BLUE}" stop-opacity=".96"/></linearGradient>
   <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".55" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#bcd3ff" stop-opacity=".7"/></linearGradient>
   <clipPath id="cookieClip"><path d="${COOKIE1024}"/></clipPath>
   <filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="36"/></filter>
   <filter id="arrowShadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#06307a" flood-opacity=".5"/></filter>
-</defs>${tile ? `<rect width="1024" height="1024" fill="url(#bg)"/>` : ""}${body}</svg>`;
+</defs>${tile ? `<rect width="1024" height="1024" fill="#ffffff"/>` : ""}${body}</svg>`;
 }
 fs.mkdirSync(path.join(res, "mipmap-xxxhdpi"), { recursive: true });
 // The cookie takes about 56% of the layer, so it shows whole inside any mask.
