@@ -16,6 +16,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.Image
@@ -48,6 +49,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Refresh
@@ -314,6 +316,10 @@ private fun SendCard(vm: MainViewModel) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
         if (it.isNotEmpty()) c.sendFiles(it)
     }
+    // The system photo picker: gallery view, several at once, no storage permission.
+    val pickMedia = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) {
+        if (it.isNotEmpty()) c.sendFiles(it)
+    }
     val open = c.conn == Conn.Open
     val sendText = { c.sendText(vm.sharedText); vm.sharedText = "" }
     Card(Modifier.fillMaxWidth()) {
@@ -327,15 +333,27 @@ private fun SendCard(vm: MainViewModel) {
                     Action(Icons.Filled.Close, "Discard shared files") { vm.shared.clear() }
                 }
             }
-            Button(
-                enabled = open,
-                onClick = { pick.launch(arrayOf("*/*")) },
-                contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(Icons.Filled.AttachFile, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
-                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                Text("Send files")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    enabled = open,
+                    onClick = { pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
+                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Icons.Filled.Image, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text("Photos")
+                }
+                Button(
+                    enabled = open,
+                    onClick = { pick.launch(arrayOf("*/*")) },
+                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Icons.Filled.AttachFile, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text("Files")
+                }
             }
             OutlinedTextField(
                 value = vm.sharedText,
