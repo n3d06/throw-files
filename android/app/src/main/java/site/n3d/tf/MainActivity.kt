@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+
 package site.n3d.tf
 
 import android.Manifest
@@ -63,7 +65,12 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedIconButton
@@ -146,7 +153,7 @@ class MainActivity : ComponentActivity() {
                 dark -> darkColorScheme()
                 else -> lightColorScheme()
             }
-            MaterialTheme(colorScheme = colors) { Screen(vm) }
+            MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive()) { Screen(vm) }
         }
     }
 
@@ -174,9 +181,11 @@ class MainActivity : ComponentActivity() {
 /** An icon-only button; [label] is what screen readers announce. */
 @Composable
 private fun Action(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) =
-    IconButton(onClick = onClick, enabled = enabled) { Icon(icon, contentDescription = label) }
+    IconButton(onClick = onClick, shapes = IconButtonDefaults.shapes(), enabled = enabled) {
+        Icon(icon, contentDescription = label)
+    }
 
-@OptIn(ExperimentalMaterial3Api::class)
+
 @Composable
 private fun Screen(vm: MainViewModel) {
     val c = vm.client
@@ -232,7 +241,7 @@ private fun Screen(vm: MainViewModel) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+
 @Composable
 private fun ChannelCard(c: ThrowClient) {
     val ctx = LocalContext.current
@@ -260,7 +269,7 @@ private fun ChannelCard(c: ThrowClient) {
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(8.dp))
-                    FilledTonalIconButton(onClick = { c.join(ChannelCode.random()) }) {
+                    FilledTonalIconButton(shapes = IconButtonDefaults.shapes(), onClick = { c.join(ChannelCode.random()) }) {
                         Icon(Icons.Filled.Add, contentDescription = "New channel")
                     }
                 }
@@ -327,7 +336,7 @@ private fun SendCard(vm: MainViewModel) {
             if (vm.shared.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("${vm.shared.size} shared", Modifier.weight(1f))
-                    FilledIconButton(enabled = open, onClick = { c.sendFiles(vm.shared.toList()); vm.shared.clear() }) {
+                    FilledIconButton(shapes = IconButtonDefaults.shapes(), enabled = open, onClick = { c.sendFiles(vm.shared.toList()); vm.shared.clear() }) {
                         Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send shared files")
                     }
                     Action(Icons.Filled.Close, "Discard shared files") { vm.shared.clear() }
@@ -335,6 +344,7 @@ private fun SendCard(vm: MainViewModel) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
+                    shapes = ButtonDefaults.shapes(),
                     enabled = open,
                     onClick = { pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
                     contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
@@ -345,6 +355,7 @@ private fun SendCard(vm: MainViewModel) {
                     Text("Photos")
                 }
                 Button(
+                    shapes = ButtonDefaults.shapes(),
                     enabled = open,
                     onClick = { pick.launch(arrayOf("*/*")) },
                     contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
@@ -380,8 +391,8 @@ private fun OfferCard(c: ThrowClient, o: Offer) {
                 Text(o.name, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(Formatter.formatShortFileSize(ctx, o.size), style = MaterialTheme.typography.bodySmall)
             }
-            OutlinedIconButton(onClick = { c.decline(o) }) { Icon(Icons.Filled.Close, contentDescription = "Decline") }
-            FilledIconButton(onClick = { c.accept(o) }) { Icon(Icons.Filled.Check, contentDescription = "Accept") }
+            OutlinedIconButton(shapes = IconButtonDefaults.shapes(), onClick = { c.decline(o) }) { Icon(Icons.Filled.Close, contentDescription = "Decline") }
+            FilledIconButton(shapes = IconButtonDefaults.shapes(), onClick = { c.accept(o) }) { Icon(Icons.Filled.Check, contentDescription = "Accept") }
         }
     }
 }
@@ -401,14 +412,16 @@ private fun TransferRow(c: ThrowClient, t: Transfer) {
     Card(Modifier.fillMaxWidth()) {
         Column {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(
+                // Waiting for an answer or the first byte: the morphing loading shape.
+                if (t.active && t.bytes == 0L) LoadingIndicator(Modifier.size(24.dp))
+                else Icon(
                     if (t.outgoing) Icons.Filled.Upload else Icons.Filled.Download,
                     contentDescription = if (t.outgoing) "Sent" else "Received",
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(t.name, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (t.active) LinearProgressIndicator(
+                    if (t.active && t.bytes > 0) LinearWavyProgressIndicator(
                         progress = { if (t.size > 0) t.bytes.toFloat() / t.size else 0f },
                         modifier = Modifier.fillMaxWidth(),
                     )
