@@ -53,12 +53,14 @@ export const Header = () => {
   return (
     <HeaderContainer $scrolled={scrolled}>
       <LogoLink to="/">
-        <LogoMark>
-          <UploadIcon>
-            <path d="M12 15V3m0 12l-4-4m4 4l4-4M2 17l.621 2.485A2 2 0 0 0 4.561 21h14.878a2 2 0 0 0 1.94-1.515L22 17" />
-          </UploadIcon>
+        <LogoMark viewBox="0 0 48 48" aria-hidden="true">
+          <path className="cookie" d={COOKIE_PATH} />
+          {/* Material "send", the same mark as the Android app. */}
+          <path className="arrow" d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z" transform="translate(13.5 12.5)" />
         </LogoMark>
-        <LogoText>ThrowFiles</LogoText>
+        <LogoText>
+          <span>Throw</span>Files
+        </LogoText>
       </LogoLink>
       <NavActions aria-label="Main navigation">
         <NavButton
@@ -115,45 +117,58 @@ const LogoLink = styled(Link)`
   padding-right: 8px;
 `;
 
-const LogoMark = styled.div`
+/**
+ * Material 3 Expressive "Cookie 9-sided", as in the Android app: a circle
+ * whose radius rises and falls nine times, with one scallop pointing up.
+ */
+const COOKIE_PATH = (() => {
+  const points = Array.from({ length: 144 }, (_, i) => {
+    const t = (i / 144) * 2 * Math.PI;
+    const r = 21.6 + 2.4 * Math.cos(9 * t);
+    const a = t - Math.PI / 2;
+    return `${(24 + r * Math.cos(a)).toFixed(2)} ${(24 + r * Math.sin(a)).toFixed(2)}`;
+  });
+  return `M${points.join("L")}Z`;
+})();
+
+const LogoMark = styled.svg`
   width: 40px;
   height: 40px;
-  background: var(--md-primary-container);
-  color: var(--md-on-primary-container);
-  border-radius: var(--md-shape-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
   flex-shrink: 0;
-  transition: border-radius 0.3s var(--md-ease-standard);
 
-  a:hover > & {
-    border-radius: var(--md-shape-full);
+  .cookie {
+    fill: var(--md-primary);
+    transform-origin: 24px 24px;
+    transition: transform 0.5s var(--md-ease-emphasized-decelerate);
+  }
+
+  .arrow {
+    fill: var(--md-on-primary);
+  }
+
+  /* The scallops turn under a still arrow. */
+  a:hover > & .cookie {
+    transform: rotate(40deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cookie {
+      transition: none;
+    }
   }
 `;
 
-const UploadIcon = ({ children }: { children: React.ReactNode }) => (
-  <svg
-    width="22"
-    height="22"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    {children}
-  </svg>
-);
-
-/** Title large: 22/28, regular. */
+/** Title large: 22/28. "Throw" in the brand colour, as in the Android app. */
 const LogoText = styled.span`
   font-size: 22px;
   font-weight: 400;
   line-height: 28px;
   letter-spacing: 0;
   color: var(--md-on-surface);
+
+  span {
+    color: var(--md-primary);
+  }
 `;
 
 const NavActions = styled.nav`
