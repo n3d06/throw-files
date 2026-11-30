@@ -1,10 +1,13 @@
 package site.n3d.tf
 
+import android.Manifest
 import android.app.Application
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -16,33 +19,57 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -53,6 +80,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -61,34 +89,48 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.AndroidViewModel
 import com.google.zxing.BarcodeFormat
-import com.journeyapps.barcodescanner.ScanContract
-import com.journeyapps.barcodescanner.ScanOptions
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-/** Outlives rotation, so the socket and transfers survive it. */
 class MainViewModel(app: Application) : AndroidViewModel(app) {
-    val client = ThrowClient(app)
+    /** Lives in App, so leaving this screen doesn't drop the channel. */
+    val client = (app as App).client
     /** Files shared into the app, waiting for the user to press Send. */
     val shared = mutableStateListOf<Uri>()
     var sharedText by mutableStateOf("")
-    override fun onCleared() = client.close()
 }
 
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
+
+    override fun onStart() {
+        super.onStart()
+        (application as App).visible = true
+    }
+
+    override fun onStop() {
+        (application as App).visible = false
+        super.onStop()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -127,33 +169,47 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** An icon-only button; [label] is what screen readers announce. */
+@Composable
+private fun Action(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) =
+    IconButton(onClick = onClick, enabled = enabled) { Icon(icon, contentDescription = label) }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Screen(vm: MainViewModel) {
     val c = vm.client
+    val ctx = LocalContext.current
     val snack = remember { SnackbarHostState() }
     LaunchedEffect(c.notice) {
         c.notice?.let { c.notice = null; snack.showSnackbar(it) }
     }
+    // Notifications show the background connection and incoming files (Android 13+ asks).
+    val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        // The service's notification was posted before this and stays hidden; post it again.
+        if (granted) c.channel?.let { ConnectionService.start(ctx, it) }
+    }
+    LaunchedEffect(c.channel) {
+        if (c.channel != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+    val scan = rememberLauncherForActivityResult(ScanContract()) { result ->
+        val raw = result.contents ?: return@rememberLauncherForActivityResult // cancelled
+        val fromLink = runCatching { Uri.parse(raw).getQueryParameter("channel") }.getOrNull()
+        val code = ChannelCode.normalize(fromLink ?: raw)
+        if (ChannelCode.isValid(code)) c.join(code) else c.notice = "Not a ThrowMyFile QR code"
+    }
     Scaffold(
         topBar = {
-            val scan = rememberLauncherForActivityResult(ScanContract()) { result ->
-                val raw = result.contents ?: return@rememberLauncherForActivityResult // cancelled
-                val fromLink = runCatching { Uri.parse(raw).getQueryParameter("channel") }.getOrNull()
-                val code = ChannelCode.normalize(fromLink ?: raw)
-                if (ChannelCode.isValid(code)) c.join(code) else c.notice = "That QR code is not a ThrowMyFile channel."
-            }
             TopAppBar(
                 title = { Text("ThrowMyFile") },
                 actions = {
-                    IconButton(onClick = {
+                    Action(Icons.Filled.QrCodeScanner, "Scan QR code") {
                         scan.launch(ScanOptions()
                             .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                            .setPrompt("Scan a ThrowMyFile channel QR code")
+                            .setPrompt("")
                             .setBeepEnabled(false)
                             .setOrientationLocked(false))
-                    }) {
-                        Icon(painterResource(R.drawable.ic_qr_scan), contentDescription = "Scan QR code")
                     }
                 },
             )
@@ -168,77 +224,84 @@ private fun Screen(vm: MainViewModel) {
             item { ChannelCard(c) }
             if (c.channel != null) item { SendCard(vm) }
             items(c.offers, key = { "offer-" + it.id }) { OfferCard(c, it) }
-            if (c.transfers.isNotEmpty()) item { Heading("Transfers") }
             items(c.transfers, key = { it.id }) { TransferRow(c, it) }
-            if (c.texts.isNotEmpty()) item { Heading("Text") }
             items(c.texts) { TextRow(it) }
         }
     }
 }
 
-@Composable
-private fun Heading(text: String) =
-    Text(text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
-
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ChannelCard(c: ThrowClient) {
     val ctx = LocalContext.current
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val channel = c.channel
             if (channel == null) {
                 var code by rememberSaveable { mutableStateOf("") }
-                OutlinedTextField(
-                    value = code,
-                    onValueChange = { code = ChannelCode.normalize(it) },
-                    label = { Text("Channel code") },
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Monospace),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { c.join(code) }, enabled = ChannelCode.isValid(code)) { Text("Join") }
-                    OutlinedButton(onClick = { c.join(ChannelCode.random()) }) { Text("New channel") }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = code,
+                        onValueChange = { code = ChannelCode.normalize(it) },
+                        label = { Text("Channel code") },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Monospace),
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Go,
+                        ),
+                        keyboardActions = KeyboardActions(onGo = { if (ChannelCode.isValid(code)) c.join(code) }),
+                        trailingIcon = {
+                            Action(Icons.AutoMirrored.Filled.ArrowForward, "Join", ChannelCode.isValid(code)) {
+                                c.join(code)
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    FilledTonalIconButton(onClick = { c.join(ChannelCode.random()) }) {
+                        Icon(Icons.Filled.Add, contentDescription = "New channel")
+                    }
                 }
-                Text(
-                    "Use the same code on every device, or scan another device's QR code with the button at the top.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
             } else {
-                Text("Channel", style = MaterialTheme.typography.labelMedium)
-                Text(channel, style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Monospace)
+                val clipboard = LocalClipboardManager.current
                 var showQr by rememberSaveable { mutableStateOf(false) }
-                if (showQr) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(channel, style = MaterialTheme.typography.headlineMedium, fontFamily = FontFamily.Monospace)
+                    Action(Icons.Filled.ContentCopy, "Copy code") {
+                        clipboard.setText(AnnotatedString(channel))
+                        c.notice = "Copied"
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Action(Icons.Filled.QrCode2, "Show QR code") { showQr = true }
+                    Action(Icons.Filled.Share, "Share link") {
+                        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                            .putExtra(Intent.EXTRA_TEXT, "$SITE/?channel=$channel")
+                        ctx.startActivity(Intent.createChooser(send, null))
+                    }
+                    Action(Icons.AutoMirrored.Filled.Logout, "Leave channel") { c.leave() }
+                }
+                if (showQr) ModalBottomSheet(onDismissRequest = { showQr = false }) {
                     val qr = remember(channel) { qrBitmap("$SITE/?channel=$channel") }
                     Image(
                         qr,
                         contentDescription = "QR code for channel $channel",
                         filterQuality = FilterQuality.None,
-                        modifier = Modifier.size(220.dp).align(Alignment.CenterHorizontally),
+                        modifier = Modifier.size(280.dp).padding(bottom = 24.dp).align(Alignment.CenterHorizontally),
                     )
                 }
-                Text(
-                    when (c.conn) {
-                        Conn.Open -> if (c.devices <= 1) "Connected · waiting for another device"
-                        else "Connected · ${c.devices} devices"
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val status = when (c.conn) {
+                        Conn.Open -> listOfNotNull(
+                            if (c.devices <= 1) "Waiting for others" else "${c.devices} devices",
+                            c.p2p.summary,
+                        ).joinToString(" · ")
                         Conn.Connecting -> "Connecting…"
                         Conn.Reconnecting -> "Reconnecting…"
                         Conn.Failed -> "Disconnected"
                         Conn.Idle -> ""
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                c.p2p.summary?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (c.conn == Conn.Failed) Button(onClick = { c.retry() }) { Text("Retry") }
-                    OutlinedButton(onClick = { showQr = !showQr }) { Text(if (showQr) "Hide QR" else "QR") }
-                    OutlinedButton(onClick = {
-                        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                            .putExtra(Intent.EXTRA_TEXT, "$SITE/?channel=$channel")
-                        ctx.startActivity(Intent.createChooser(send, null))
-                    }) { Text("Share link") }
-                    TextButton(onClick = { c.leave() }) { Text("Leave") }
+                    }
+                    Text(status, style = MaterialTheme.typography.bodyMedium)
+                    if (c.conn == Conn.Failed) Action(Icons.Filled.Refresh, "Retry") { c.retry() }
                 }
             }
         }
@@ -252,31 +315,38 @@ private fun SendCard(vm: MainViewModel) {
         if (it.isNotEmpty()) c.sendFiles(it)
     }
     val open = c.conn == Conn.Open
+    val sendText = { c.sendText(vm.sharedText); vm.sharedText = "" }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (vm.shared.isNotEmpty()) {
-                Text("${vm.shared.size} shared file(s) ready to send")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(enabled = open, onClick = { c.sendFiles(vm.shared.toList()); vm.shared.clear() }) {
-                        Text("Send shared")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("${vm.shared.size} shared", Modifier.weight(1f))
+                    FilledIconButton(enabled = open, onClick = { c.sendFiles(vm.shared.toList()); vm.shared.clear() }) {
+                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send shared files")
                     }
-                    TextButton(onClick = { vm.shared.clear() }) { Text("Discard") }
+                    Action(Icons.Filled.Close, "Discard shared files") { vm.shared.clear() }
                 }
             }
-            Button(enabled = open, onClick = { pick.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Choose files to send")
+            Button(
+                enabled = open,
+                onClick = { pick.launch(arrayOf("*/*")) },
+                contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(Icons.Filled.AttachFile, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text("Send files")
             }
             OutlinedTextField(
                 value = vm.sharedText,
                 onValueChange = { vm.sharedText = it.take(MAX_TEXT_CHARS) },
-                label = { Text("Text or link") },
+                placeholder = { Text("Text or link") },
                 maxLines = 5,
+                trailingIcon = {
+                    Action(Icons.AutoMirrored.Filled.Send, "Send text", open && vm.sharedText.isNotBlank(), sendText)
+                },
                 modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedButton(
-                enabled = open && vm.sharedText.isNotBlank(),
-                onClick = { c.sendText(vm.sharedText); vm.sharedText = "" },
-            ) { Text("Send text") }
         }
     }
 }
@@ -285,14 +355,15 @@ private fun SendCard(vm: MainViewModel) {
 private fun OfferCard(c: ThrowClient, o: Offer) {
     val ctx = LocalContext.current
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Incoming file", style = MaterialTheme.typography.labelMedium)
-            Text(o.name, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(Formatter.formatShortFileSize(ctx, o.size), style = MaterialTheme.typography.bodySmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { c.accept(o) }) { Text("Accept") }
-                OutlinedButton(onClick = { c.decline(o) }) { Text("Decline") }
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Download, contentDescription = "Incoming file")
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(o.name, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(Formatter.formatShortFileSize(ctx, o.size), style = MaterialTheme.typography.bodySmall)
             }
+            OutlinedIconButton(onClick = { c.decline(o) }) { Icon(Icons.Filled.Close, contentDescription = "Decline") }
+            FilledIconButton(onClick = { c.accept(o) }) { Icon(Icons.Filled.Check, contentDescription = "Accept") }
         }
     }
 }
@@ -300,36 +371,85 @@ private fun OfferCard(c: ThrowClient, o: Offer) {
 @Composable
 private fun TransferRow(c: ThrowClient, t: Transfer) {
     val ctx = LocalContext.current
+    val open = { uri: Uri ->
+        try {
+            ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, t.type)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        } catch (e: ActivityNotFoundException) {
+            c.notice = "No app can open this file. It is in Downloads."
+        }
+    }
+    val size = { b: Long -> Formatter.formatShortFileSize(ctx, b) }
     Card(Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    (if (t.outgoing) "↑ " else "↓ ") + t.name,
-                    fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        Column {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    if (t.outgoing) Icons.Filled.Upload else Icons.Filled.Download,
+                    contentDescription = if (t.outgoing) "Sent" else "Received",
                 )
-                if (t.active) LinearProgressIndicator(
-                    progress = { if (t.size > 0) t.bytes.toFloat() / t.size else 0f },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(
-                    "${Formatter.formatShortFileSize(ctx, t.bytes)} / " +
-                        "${Formatter.formatShortFileSize(ctx, t.size)} · ${t.status}",
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(t.name, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (t.active) LinearProgressIndicator(
+                        progress = { if (t.size > 0) t.bytes.toFloat() / t.size else 0f },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        (if (t.active) "${size(t.bytes)} / ${size(t.size)}" else size(t.size)) + " · ${t.status}",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                if (t.active) Action(Icons.Filled.Close, "Cancel") { c.cancel(t) }
+                t.savedUri?.let { uri -> Action(Icons.AutoMirrored.Filled.OpenInNew, "Open") { open(uri) } }
             }
-            if (t.active) TextButton(onClick = { c.cancel(t) }) { Text("Cancel") }
-            t.savedUri?.let { uri ->
-                TextButton(onClick = {
-                    try {
-                        ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, t.type)
-                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-                    } catch (e: ActivityNotFoundException) {
-                        c.notice = "No app can open this file. It is in Downloads."
-                    }
-                }) { Text("Open") }
+            val uri = t.savedUri
+            if (uri != null && isPreviewableImage(t.type, t.size)) {
+                val preview by produceState<ImageBitmap?>(null, uri) { value = loadPreview(ctx, uri) }
+                preview?.let {
+                    Image(
+                        it,
+                        contentDescription = t.name,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp)
+                            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                            .clickable { open(uri) },
+                    )
+                }
             }
         }
     }
+}
+
+@Composable
+private fun TextRow(m: TextMsg) {
+    val clipboard = LocalClipboardManager.current
+    Card(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                if (m.incoming) Icons.Filled.Download else Icons.Filled.Upload,
+                contentDescription = if (m.incoming) "Received text" else "Sent text",
+            )
+            Spacer(Modifier.width(12.dp))
+            SelectionContainer(Modifier.weight(1f)) { Text(m.text, maxLines = 12, overflow = TextOverflow.Ellipsis) }
+            Action(Icons.Filled.ContentCopy, "Copy text") { clipboard.setText(AnnotatedString(m.text)) }
+        }
+    }
+}
+
+/** Same limit as the web client's MAX_PREVIEW_BYTES. */
+private const val MAX_PREVIEW_BYTES = 50L * 1024 * 1024
+
+/** The sender's type is only a claim; a file that doesn't decode just shows no preview. */
+private fun isPreviewableImage(type: String, size: Long) =
+    type.startsWith("image/") && type != "image/svg+xml" && size in 1..MAX_PREVIEW_BYTES
+
+/** Decode a received image scaled down to about 1024 px, off the main thread. */
+private suspend fun loadPreview(ctx: Context, uri: Uri): ImageBitmap? = withContext(Dispatchers.IO) {
+    runCatching {
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(ctx.contentResolver, uri)) { decoder, info, _ ->
+            decoder.setTargetSampleSize(maxOf(1, maxOf(info.size.width, info.size.height) / 1024))
+        }.asImageBitmap()
+    }.getOrNull()
 }
 
 /** Black-on-white QR code, one bitmap pixel per module; Image scales it up. */
@@ -337,16 +457,4 @@ private fun qrBitmap(text: String): ImageBitmap {
     val m = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 2))
     val px = IntArray(m.width * m.height) { if (m[it % m.width, it / m.width]) 0xFF000000.toInt() else -1 }
     return Bitmap.createBitmap(px, m.width, m.height, Bitmap.Config.ARGB_8888).asImageBitmap()
-}
-
-@Composable
-private fun TextRow(m: TextMsg) {
-    val clipboard = LocalClipboardManager.current
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            Text(if (m.incoming) "Received" else "Sent", style = MaterialTheme.typography.labelMedium)
-            SelectionContainer { Text(m.text, maxLines = 12, overflow = TextOverflow.Ellipsis) }
-            TextButton(onClick = { clipboard.setText(AnnotatedString(m.text)) }) { Text("Copy") }
-        }
-    }
 }

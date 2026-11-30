@@ -388,9 +388,9 @@ class PeerLinks(
         val states = peers.values.map { it.state }
         summary = when {
             states.isEmpty() -> null
-            State.Checking in states -> "Checking direct connection…"
-            states.all { it == State.Failed } -> "P2P unavailable, using the relay"
-            State.Failed in states -> "P2P ready for ${states.count { it == State.Ok }} of ${states.size} devices"
+            State.Checking in states -> "Checking P2P…"
+            states.all { it == State.Failed } -> "Relay only"
+            State.Failed in states -> "P2P ready (${states.count { it == State.Ok }}/${states.size})"
             else -> "P2P ready"
         }
     }

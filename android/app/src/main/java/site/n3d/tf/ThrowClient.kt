@@ -52,6 +52,11 @@ private const val MAX_QUEUED_BYTES = 4L * 1024 * 1024
 private const val OFFER_TIMEOUT_MS = 2 * 60 * 1000L
 /** How long a send waits for a P2P check that is still running (Auto mode). */
 private const val AUTO_CHECK_WAIT_MS = 2_000L
+/**
+ * A receive fails after this long with no new data, as on the web: a sender
+ * that vanished without a "file-abort" would otherwise leave it waiting forever.
+ */
+private const val RECEIVE_TIMEOUT_MS = 5 * 60 * 1000L
 private const val PING_MS = 25_000L
 private const val MAX_RECONNECTS = 10
 private const val TAG = "ThrowClient"
@@ -60,7 +65,7 @@ enum class Conn { Idle, Connecting, Open, Reconnecting, Failed }
 
 class Transfer(val id: String, val name: String, val type: String, val size: Long, val outgoing: Boolean) {
     var bytes by mutableLongStateOf(0L)
-    var status by mutableStateOf(if (outgoing) "Waiting for someone to accept" else "Waiting for data")
+    var status by mutableStateOf("Waiting")
     var active by mutableStateOf(true)
     var savedUri by mutableStateOf<Uri?>(null)
     @Volatile var cancelled = false
@@ -75,6 +80,9 @@ private enum class Path { Relay, P2P }
 private class Incoming(val t: Transfer, val file: File, val out: OutputStream, val hasher: ChunkHasher) {
     /** Fixed by the first chunk; chunks from the other path are ignored. */
     var path: Path? = null
+    /** When data last arrived; see RECEIVE_TIMEOUT_MS. */
+    var lastData = System.currentTimeMillis()
+    var watchdog: Job? = null
 }
 
 private class Answer(val kind: String, val p2p: Boolean = false, val from: String? = null)
@@ -110,6 +118,12 @@ class ThrowClient(private val app: Context) {
     val transfers = mutableStateListOf<Transfer>()
     val texts = mutableStateListOf<TextMsg>()
 
+    /** Joined a channel (its code) or left (null). Called on the protocol thread. */
+    var onChannelChanged: (String?) -> Unit = {}
+    /** A new file offer arrived, or one went away (accepted, declined, withdrawn). */
+    var onOffer: (Offer) -> Unit = {}
+    var onOfferGone: (String) -> Unit = {}
+
     val p2p = PeerLinks(app, scope, clientId,
         sendRtc = { id, data -> emit(JSONObject().put("type", "rtc").put("id", id).put("data", data)) },
         onIncoming = ::onIncomingChannel,
@@ -132,6 +146,7 @@ class ThrowClient(private val app: Context) {
         teardown()
         p2p.reset()
         channel = code
+        onChannelChanged(code)
         attempts = 0
         connect()
     }
@@ -140,6 +155,7 @@ class ThrowClient(private val app: Context) {
         teardown()
         p2p.reset()
         channel = null
+        onChannelChanged(null)
         devices = 0
         conn = Conn.Idle
     }
@@ -157,16 +173,28 @@ class ThrowClient(private val app: Context) {
 
     fun accept(offer: Offer) = scope.launch {
         if (!offers.remove(offer)) return@launch
+        onOfferGone(offer.id)
         val file = File.createTempFile("incoming", null, app.cacheDir)
         val t = Transfer(offer.id, offer.name, offer.type, offer.size, outgoing = false)
         transfers.add(0, t)
-        incoming[offer.id] = Incoming(t, file, file.outputStream().buffered(1 shl 16), ChunkHasher())
+        val inc = Incoming(t, file, file.outputStream().buffered(1 shl 16), ChunkHasher())
+        incoming[offer.id] = inc
+        inc.watchdog = scope.launch {
+            while (true) {
+                delay(15_000)
+                if (System.currentTimeMillis() - inc.lastData > RECEIVE_TIMEOUT_MS && incoming.remove(offer.id) === inc) {
+                    discard(inc, "Timed out, not saved")
+                }
+            }
+        }
         // The sender opens a DataChannel on our live link if it has one, else uses the relay.
         emit(JSONObject().put("type", "file-accept").put("id", offer.id).put("p2p", true).put("from", clientId))
     }
 
     fun decline(offer: Offer) = scope.launch {
-        if (offers.remove(offer)) emit(JSONObject().put("type", "file-decline").put("id", offer.id))
+        if (!offers.remove(offer)) return@launch
+        onOfferGone(offer.id)
+        emit(JSONObject().put("type", "file-decline").put("id", offer.id))
     }
 
     fun cancel(t: Transfer) = scope.launch {
@@ -181,7 +209,7 @@ class ThrowClient(private val app: Context) {
     fun sendText(text: String) = scope.launch {
         if (text.isBlank()) return@launch
         if (text.length > MAX_TEXT_CHARS) { notice = "Text is longer than $MAX_TEXT_CHARS characters."; return@launch }
-        if (conn != Conn.Open) { notice = "Not connected."; return@launch }
+        if (conn != Conn.Open) { notice = "Not connected"; return@launch }
         emit(JSONObject().put("type", "text").put("id", UUID.randomUUID().toString()).put("text", text))
         texts.add(0, TextMsg(text, incoming = false))
     }
@@ -260,10 +288,11 @@ class ThrowClient(private val app: Context) {
     /** The socket is gone: offers and relay byte offsets are invalid; P2P transfers carry on. */
     private fun lost() {
         answers.values.forEach { it.complete(Answer("disconnected")) }
+        offers.forEach { onOfferGone(it.id) }
         offers.clear()
         incoming.values.filter { it.path != Path.P2P }.forEach {
             incoming.remove(it.t.id)
-            discard(it, "Connection dropped, nothing saved")
+            discard(it, "Connection lost")
         }
     }
 
@@ -280,7 +309,7 @@ class ThrowClient(private val app: Context) {
         when (msg.optString("type")) {
             "channel-joined" -> p2p.onJoined()
             "connections" -> devices = msg.optInt("count")
-            "user-joined" -> notice = "Another device joined the channel."
+            "user-joined" -> notice = "A device joined"
             "peer-left" -> if (msg.optString("channel") == channel) p2p.onPeerLeft(msg.optString("client"))
             "rtc" -> if (msg.optString("channel") == channel && id.isNotEmpty()) p2p.onRtc(id, msg.optString("data"))
             "file-offer" -> {
@@ -290,12 +319,15 @@ class ThrowClient(private val app: Context) {
                     emit(JSONObject().put("type", "file-decline").put("id", id))
                     return
                 }
-                if (offers.none { it.id == id }) offers.add(Offer(
+                if (offers.any { it.id == id }) return
+                val offer = Offer(
                     id,
                     msg.optString("name").ifBlank { "download" },
                     msg.optString("fileType").ifBlank { "application/octet-stream" },
                     size,
-                ))
+                )
+                offers.add(offer)
+                onOffer(offer)
             }
             "file-accept" -> answers[id]?.complete(Answer(
                 "accept", msg.optBoolean("p2p"), msg.optString("from").takeIf { it.isNotEmpty() },
@@ -309,10 +341,10 @@ class ThrowClient(private val app: Context) {
             // Relay "file-done" only finishes relay transfers; P2P ones finish on their DataChannel.
             "file-done" -> if (incoming[id]?.path != Path.P2P) finish(id, parseHash(msg.optString("sha256")))
             "file-abort" -> {
-                offers.removeAll { it.id == id }
+                if (offers.removeAll { it.id == id }) onOfferGone(id)
                 incoming.remove(id)?.let {
                     discard(it, if (msg.optString("reason") == "p2p-failed")
-                        "Sender is set to P2P only and couldn't connect directly"
+                        "Sender needs P2P"
                     else "Sender cancelled")
                 }
             }
@@ -351,7 +383,7 @@ class ThrowClient(private val app: Context) {
         pipe.onClose = {
             // Closed before any data: the sender fell back to the relay, which carries on.
             if (!finished && inc.path == Path.P2P && incoming.remove(transferId) != null) {
-                discard(inc, "The direct connection dropped, nothing saved")
+                discard(inc, "P2P lost, not saved")
             }
         }
     }
@@ -360,12 +392,12 @@ class ThrowClient(private val app: Context) {
         if (incoming[inc.t.id] !== inc || len == 0) return
         if (inc.path == null) {
             inc.path = path
-            inc.t.status = if (path == Path.P2P) "Receiving · direct (P2P)" else "Receiving · relay"
+            inc.t.status = if (path == Path.P2P) "P2P" else "Relay"
         }
         if (inc.path != path) return
         if (inc.t.bytes + len > inc.t.size) {
             incoming.remove(inc.t.id)
-            discard(inc, "Sender sent more than announced, nothing saved")
+            discard(inc, "Bad data, not saved")
             return
         }
         try {
@@ -377,21 +409,23 @@ class ThrowClient(private val app: Context) {
         }
         inc.hasher.add(buf, off, len)
         inc.t.bytes += len
+        inc.lastData = System.currentTimeMillis()
     }
 
     private fun finish(id: String, sha256: String?) {
         val inc = incoming.remove(id) ?: return
         val t = inc.t
+        inc.watchdog?.cancel()
         try { inc.out.close() } catch (_: IOException) {}
-        if (t.bytes != t.size) return discard(inc, "Incomplete, nothing saved")
-        if (sha256 != null && sha256 != inc.hasher.hex()) return discard(inc, "Integrity check failed, nothing saved")
-        val via = if (inc.path == Path.P2P) "P2P" else "relay"
+        if (t.bytes != t.size) return discard(inc, "Incomplete, not saved")
+        if (sha256 != null && sha256 != inc.hasher.hex()) return discard(inc, "Corrupted, not saved")
+        val via = if (inc.path == Path.P2P) "P2P" else "Relay"
         t.status = "Saving…"
         // Copying a large file must not hold up the socket thread.
         scope.launch(Dispatchers.IO) {
             try {
                 t.savedUri = saveToDownloads(inc.file, t.name, t.type)
-                t.status = "Saved to Downloads · $via" + if (sha256 != null) " · verified" else ""
+                t.status = "Saved · $via" + if (sha256 != null) " ✓" else ""
             } catch (e: Exception) {
                 t.status = "Couldn't save: ${e.message}"
             } finally {
@@ -402,6 +436,7 @@ class ThrowClient(private val app: Context) {
     }
 
     private fun discard(inc: Incoming, why: String) {
+        inc.watchdog?.cancel()
         try { inc.out.close() } catch (_: IOException) {}
         inc.file.delete()
         inc.t.status = why
@@ -449,7 +484,7 @@ class ThrowClient(private val app: Context) {
             size <= 0 -> { notice = "$name is empty or its size is unknown."; return }
             size > MAX_FILE_BYTES -> { notice = "$name is over the 5 GB limit."; return }
             name.length > 255 -> { notice = "File names must be at most 255 characters."; return }
-            conn != Conn.Open -> { notice = "Not connected."; return }
+            conn != Conn.Open -> { notice = "Not connected"; return }
         }
 
         val id = UUID.randomUUID().toString()
@@ -469,7 +504,7 @@ class ThrowClient(private val app: Context) {
             emit(JSONObject().put("type", "file-abort").put("id", id).put("name", name))
             t.status = when (answer.kind) {
                 "decline" -> "Declined"
-                "timeout" -> "Nobody accepted in time"
+                "timeout" -> "No answer"
                 "cancelled" -> "Cancelled"
                 else -> "Connection lost"
             }
@@ -486,7 +521,7 @@ class ThrowClient(private val app: Context) {
     private suspend fun sendOverRelay(uri: Uri, t: Transfer, info: JSONObject) {
         val socket = ws ?: return fail(t, "Connection lost")
         emit(JSONObject(info.toString()).put("type", "file-start"))
-        t.status = "Sending · relay"
+        t.status = "Relay"
         val header = JSONObject(info.toString()).put("type", "file-chunk").put("channel", channel)
             .toString().toByteArray()
         val hasher = ChunkHasher()
@@ -498,13 +533,13 @@ class ThrowClient(private val app: Context) {
         }
         if (problem != null) return fail(t, problem)
         emit(JSONObject(info.toString()).put("type", "file-done").put("sha256", hasher.hex()))
-        t.status = "Sent · relay"
+        t.status = "Sent · Relay"
         t.active = false
     }
 
     /** Raw chunks over a DataChannel, then {"t":"done"}; the Worker never sees the bytes. */
     private suspend fun sendOverP2P(uri: Uri, t: Transfer, pipe: Pipe) {
-        t.status = "Sending · direct (P2P)"
+        t.status = "P2P"
         val hasher = ChunkHasher()
         val problem = stream(uri, t, P2P_CHUNK_BYTES) { buf, n ->
             while (pipe.dc.bufferedAmount() > P2P_HIGH_WATER && !pipe.closed) delay(10)
@@ -514,13 +549,13 @@ class ThrowClient(private val app: Context) {
         if (problem != null) {
             pipe.sendText("""{"t":"abort"}""")
             pipe.close()
-            return fail(t, if (problem == "Connection lost") "The direct connection dropped" else problem)
+            return fail(t, if (problem == "Connection lost") "P2P lost" else problem)
         }
         pipe.sendText(JSONObject().put("t", "done").put("sha256", hasher.hex()).toString())
         // Closing with data still queued would drop it.
         while (!pipe.closed && pipe.dc.bufferedAmount() > 0) delay(50)
         scope.launch { delay(2_000); pipe.close() }
-        t.status = "Sent · direct (P2P)"
+        t.status = "Sent · P2P"
         t.active = false
     }
 
@@ -550,7 +585,7 @@ class ThrowClient(private val app: Context) {
         } catch (e: IOException) {
             return "Couldn't read the file"
         }
-        return if (t.bytes == t.size) null else "The file changed while sending"
+        return if (t.bytes == t.size) null else "File changed"
     }
 
     private fun fail(t: Transfer, why: String) {
