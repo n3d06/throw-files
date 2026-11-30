@@ -1,0 +1,571 @@
+package site.n3d.tf
+
+import android.content.ContentValues
+import android.content.Context
+import android.net.Uri
+import android.provider.MediaStore
+import android.provider.OpenableColumns
+import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okio.ByteString
+import okio.ByteString.Companion.toByteString
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.UUID
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlin.math.max
+import kotlin.math.min
+
+const val SITE = "https://tf.n3d.site"
+private const val WS_BASE = "wss://tf.n3d.site"
+private const val MAX_FILE_BYTES = 5L * 1024 * 1024 * 1024
+const val MAX_TEXT_CHARS = 50_000
+private const val MAX_QUEUED_BYTES = 4L * 1024 * 1024
+private const val OFFER_TIMEOUT_MS = 2 * 60 * 1000L
+/** How long a send waits for a P2P check that is still running (Auto mode). */
+private const val AUTO_CHECK_WAIT_MS = 2_000L
+private const val PING_MS = 25_000L
+private const val MAX_RECONNECTS = 10
+private const val TAG = "ThrowClient"
+
+enum class Conn { Idle, Connecting, Open, Reconnecting, Failed }
+
+class Transfer(val id: String, val name: String, val type: String, val size: Long, val outgoing: Boolean) {
+    var bytes by mutableLongStateOf(0L)
+    var status by mutableStateOf(if (outgoing) "Waiting for someone to accept" else "Waiting for data")
+    var active by mutableStateOf(true)
+    var savedUri by mutableStateOf<Uri?>(null)
+    @Volatile var cancelled = false
+}
+
+data class Offer(val id: String, val name: String, val type: String, val size: Long)
+
+data class TextMsg(val text: String, val incoming: Boolean)
+
+private enum class Path { Relay, P2P }
+
+private class Incoming(val t: Transfer, val file: File, val out: OutputStream, val hasher: ChunkHasher) {
+    /** Fixed by the first chunk; chunks from the other path are ignored. */
+    var path: Path? = null
+}
+
+private class Answer(val kind: String, val p2p: Boolean = false, val from: String? = null)
+
+/**
+ * Client for the ThrowMyFile Worker (worker/channel.ts), with the same
+ * protocol as the web client: offer → accept → bytes → done. Bytes go over a
+ * direct WebRTC link when one works (P2P.kt), otherwise over the relay
+ * (file-start → binary frames → file-done). This is the web's "Auto" mode;
+ * there is no P2P-only or relay-only switch.
+ *
+ * All protocol state is touched only on one thread ([thread]); Compose state is
+ * written from there, which the snapshot system allows.
+ */
+class ThrowClient(private val app: Context) {
+    private val thread = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+    // A bug in one action shows a message instead of killing the app.
+    private val scope = CoroutineScope(SupervisorJob() + thread + CoroutineExceptionHandler { _, e ->
+        Log.e(TAG, "action failed", e)
+        notice = "Something went wrong: ${e.message}"
+    })
+    // No read timeout: the socket idles between transfers; our pings keep it alive.
+    private val http = OkHttpClient.Builder().readTimeout(0, TimeUnit.MILLISECONDS).build()
+    /** This device's id on the Worker and in P2P discovery (as socket.clientId on the web). */
+    private val clientId = UUID.randomUUID().toString()
+
+    var channel by mutableStateOf<String?>(null); private set
+    var conn by mutableStateOf(Conn.Idle); private set
+    var devices by mutableIntStateOf(0); private set
+    /** A one-line message for the UI to show once, then clear. */
+    var notice by mutableStateOf<String?>(null)
+    val offers = mutableStateListOf<Offer>()
+    val transfers = mutableStateListOf<Transfer>()
+    val texts = mutableStateListOf<TextMsg>()
+
+    val p2p = PeerLinks(app, scope, clientId,
+        sendRtc = { id, data -> emit(JSONObject().put("type", "rtc").put("id", id).put("data", data)) },
+        onIncoming = ::onIncomingChannel,
+    )
+
+    private var ws: WebSocket? = null
+    private var attempts = 0
+    private var retryJob: Job? = null
+    private var pingJob: Job? = null
+    private val queued = mutableListOf<String>()
+    private val answers = HashMap<String, CompletableDeferred<Answer>>()
+    private val declines = HashMap<String, Int>()
+    private val incoming = HashMap<String, Incoming>()
+    private val sendLock = Mutex()
+
+    // ── Public API (safe from any thread) ───────────────────────────────────
+
+    fun join(code: String) = scope.launch {
+        if (!ChannelCode.isValid(code) || (channel == code && ws != null)) return@launch
+        teardown()
+        p2p.reset()
+        channel = code
+        attempts = 0
+        connect()
+    }
+
+    fun leave() = scope.launch {
+        teardown()
+        p2p.reset()
+        channel = null
+        devices = 0
+        conn = Conn.Idle
+    }
+
+    fun retry() = scope.launch {
+        teardown()
+        attempts = 0
+        connect()
+    }
+
+    fun close() {
+        scope.launch { teardown(); p2p.reset() }
+        scope.launch { scope.cancel(); thread.close() }
+    }
+
+    fun accept(offer: Offer) = scope.launch {
+        if (!offers.remove(offer)) return@launch
+        val file = File.createTempFile("incoming", null, app.cacheDir)
+        val t = Transfer(offer.id, offer.name, offer.type, offer.size, outgoing = false)
+        transfers.add(0, t)
+        incoming[offer.id] = Incoming(t, file, file.outputStream().buffered(1 shl 16), ChunkHasher())
+        // The sender opens a DataChannel on our live link if it has one, else uses the relay.
+        emit(JSONObject().put("type", "file-accept").put("id", offer.id).put("p2p", true).put("from", clientId))
+    }
+
+    fun decline(offer: Offer) = scope.launch {
+        if (offers.remove(offer)) emit(JSONObject().put("type", "file-decline").put("id", offer.id))
+    }
+
+    fun cancel(t: Transfer) = scope.launch {
+        if (t.outgoing) {
+            t.cancelled = true
+            answers[t.id]?.complete(Answer("cancelled"))
+        } else {
+            incoming.remove(t.id)?.let { discard(it, "Cancelled") }
+        }
+    }
+
+    fun sendText(text: String) = scope.launch {
+        if (text.isBlank()) return@launch
+        if (text.length > MAX_TEXT_CHARS) { notice = "Text is longer than $MAX_TEXT_CHARS characters."; return@launch }
+        if (conn != Conn.Open) { notice = "Not connected."; return@launch }
+        emit(JSONObject().put("type", "text").put("id", UUID.randomUUID().toString()).put("text", text))
+        texts.add(0, TextMsg(text, incoming = false))
+    }
+
+    /** Offer each file in turn; one transfer at a time, like the web client. */
+    fun sendFiles(uris: List<Uri>) = scope.launch {
+        for (uri in uris) sendLock.withLock { sendOne(uri) }
+    }
+
+    // ── Socket ──────────────────────────────────────────────────────────────
+
+    private fun connect() {
+        val ch = channel ?: return
+        conn = if (attempts > 0) Conn.Reconnecting else Conn.Connecting
+        val req = Request.Builder()
+            .url("$WS_BASE/?channel=$ch&client=$clientId")
+            // The Worker only accepts sockets from the site's origin.
+            .header("Origin", SITE)
+            .build()
+        ws = http.newWebSocket(req, object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) = on(webSocket) { opened(webSocket) }
+            override fun onMessage(webSocket: WebSocket, text: String) = on(webSocket) {
+                if (text != "pong") control(JSONObject(text))
+            }
+            override fun onMessage(webSocket: WebSocket, bytes: ByteString) = on(webSocket) { binary(bytes.toByteArray()) }
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) = on(webSocket) {
+                if (code == 4000) notice = "This device connected again elsewhere."
+                closed()
+            }
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = on(webSocket) {
+                if (response?.code == 429) notice = "This channel is full (8 devices)."
+                closed()
+            }
+        })
+    }
+
+    /** Run [block] on the protocol thread if [w] is still the current socket. */
+    private fun on(w: WebSocket, block: () -> Unit) {
+        scope.launch {
+            if (w !== ws) return@launch
+            try { block() } catch (e: Exception) { Log.w(TAG, "message failed", e) }
+        }
+    }
+
+    private fun opened(w: WebSocket) {
+        attempts = 0
+        conn = Conn.Open
+        w.send(JSONObject().put("type", "hello").toString())
+        queued.forEach { w.send(it) }
+        queued.clear()
+        pingJob = scope.launch { while (true) { delay(PING_MS); w.send("ping") } }
+    }
+
+    private fun closed() {
+        ws?.cancel()
+        ws = null
+        pingJob?.cancel()
+        lost()
+        if (channel == null) return
+        if (attempts >= MAX_RECONNECTS) { conn = Conn.Failed; return }
+        attempts++
+        conn = Conn.Reconnecting
+        val backoff = min(1000L shl (attempts - 1), 30_000L) + (0..1000).random()
+        retryJob = scope.launch { delay(backoff); connect() }
+    }
+
+    private fun teardown() {
+        retryJob?.cancel()
+        pingJob?.cancel()
+        queued.clear()
+        ws?.close(1000, "client closing")
+        ws = null
+        lost()
+    }
+
+    /** The socket is gone: offers and relay byte offsets are invalid; P2P transfers carry on. */
+    private fun lost() {
+        answers.values.forEach { it.complete(Answer("disconnected")) }
+        offers.clear()
+        incoming.values.filter { it.path != Path.P2P }.forEach {
+            incoming.remove(it.t.id)
+            discard(it, "Connection dropped, nothing saved")
+        }
+    }
+
+    private fun emit(msg: JSONObject) {
+        val s = msg.toString()
+        val w = ws
+        if (conn == Conn.Open && w != null) w.send(s) else queued.add(s)
+    }
+
+    // ── Receiving ───────────────────────────────────────────────────────────
+
+    private fun control(msg: JSONObject) {
+        val id = msg.optString("id")
+        when (msg.optString("type")) {
+            "channel-joined" -> p2p.onJoined()
+            "connections" -> devices = msg.optInt("count")
+            "user-joined" -> notice = "Another device joined the channel."
+            "peer-left" -> if (msg.optString("channel") == channel) p2p.onPeerLeft(msg.optString("client"))
+            "rtc" -> if (msg.optString("channel") == channel && id.isNotEmpty()) p2p.onRtc(id, msg.optString("data"))
+            "file-offer" -> {
+                if (msg.optString("channel") != channel || id.isEmpty()) return
+                val size = msg.optLong("size")
+                if (size <= 0 || size > MAX_FILE_BYTES) {
+                    emit(JSONObject().put("type", "file-decline").put("id", id))
+                    return
+                }
+                if (offers.none { it.id == id }) offers.add(Offer(
+                    id,
+                    msg.optString("name").ifBlank { "download" },
+                    msg.optString("fileType").ifBlank { "application/octet-stream" },
+                    size,
+                ))
+            }
+            "file-accept" -> answers[id]?.complete(Answer(
+                "accept", msg.optBoolean("p2p"), msg.optString("from").takeIf { it.isNotEmpty() },
+            ))
+            "file-decline" -> {
+                val n = (declines[id] ?: 0) + 1
+                declines[id] = n
+                // Only fail once every other device has said no.
+                if (n >= max(1, devices - 1)) answers[id]?.complete(Answer("decline"))
+            }
+            // Relay "file-done" only finishes relay transfers; P2P ones finish on their DataChannel.
+            "file-done" -> if (incoming[id]?.path != Path.P2P) finish(id, parseHash(msg.optString("sha256")))
+            "file-abort" -> {
+                offers.removeAll { it.id == id }
+                incoming.remove(id)?.let {
+                    discard(it, if (msg.optString("reason") == "p2p-failed")
+                        "Sender is set to P2P only and couldn't connect directly"
+                    else "Sender cancelled")
+                }
+            }
+            "text" -> {
+                val text = msg.optString("text")
+                if (msg.optString("channel") == channel && text.isNotBlank()) {
+                    texts.add(0, TextMsg(text.take(MAX_TEXT_CHARS), incoming = true))
+                }
+            }
+        }
+    }
+
+    private fun binary(frame: ByteArray) {
+        val (header, at) = Wire.parse(frame) ?: return
+        if (header.optString("channel") != channel) return
+        // Chunks for offers this device did not accept are dropped unread.
+        val inc = incoming[header.optString("id")] ?: return
+        chunk(inc, Path.Relay, frame, at, frame.size - at)
+    }
+
+    /** A per-file DataChannel from the sender (see P2P.kt). */
+    private fun onIncomingChannel(transferId: String, pipe: Pipe) {
+        val inc = incoming[transferId]
+        if (inc == null) { pipe.close(); return } // not a transfer this device accepted
+        var finished = false
+        pipe.onMessage = { bytes, binary ->
+            if (binary) chunk(inc, Path.P2P, bytes, 0, bytes.size)
+            else {
+                val msg = try { JSONObject(String(bytes)) } catch (e: Exception) { null }
+                when (msg?.optString("t")) {
+                    "done" -> if (inc.path == Path.P2P) { finished = true; finish(transferId, parseHash(msg.optString("sha256"))) }
+                    "abort" -> { finished = true; incoming.remove(transferId)?.let { discard(it, "Sender cancelled") } }
+                }
+            }
+        }
+        pipe.onClose = {
+            // Closed before any data: the sender fell back to the relay, which carries on.
+            if (!finished && inc.path == Path.P2P && incoming.remove(transferId) != null) {
+                discard(inc, "The direct connection dropped, nothing saved")
+            }
+        }
+    }
+
+    private fun chunk(inc: Incoming, path: Path, buf: ByteArray, off: Int, len: Int) {
+        if (incoming[inc.t.id] !== inc || len == 0) return
+        if (inc.path == null) {
+            inc.path = path
+            inc.t.status = if (path == Path.P2P) "Receiving · direct (P2P)" else "Receiving · relay"
+        }
+        if (inc.path != path) return
+        if (inc.t.bytes + len > inc.t.size) {
+            incoming.remove(inc.t.id)
+            discard(inc, "Sender sent more than announced, nothing saved")
+            return
+        }
+        try {
+            inc.out.write(buf, off, len)
+        } catch (e: IOException) {
+            incoming.remove(inc.t.id)
+            discard(inc, "Couldn't write: ${e.message}")
+            return
+        }
+        inc.hasher.add(buf, off, len)
+        inc.t.bytes += len
+    }
+
+    private fun finish(id: String, sha256: String?) {
+        val inc = incoming.remove(id) ?: return
+        val t = inc.t
+        try { inc.out.close() } catch (_: IOException) {}
+        if (t.bytes != t.size) return discard(inc, "Incomplete, nothing saved")
+        if (sha256 != null && sha256 != inc.hasher.hex()) return discard(inc, "Integrity check failed, nothing saved")
+        val via = if (inc.path == Path.P2P) "P2P" else "relay"
+        t.status = "Saving…"
+        // Copying a large file must not hold up the socket thread.
+        scope.launch(Dispatchers.IO) {
+            try {
+                t.savedUri = saveToDownloads(inc.file, t.name, t.type)
+                t.status = "Saved to Downloads · $via" + if (sha256 != null) " · verified" else ""
+            } catch (e: Exception) {
+                t.status = "Couldn't save: ${e.message}"
+            } finally {
+                inc.file.delete()
+                t.active = false
+            }
+        }
+    }
+
+    private fun discard(inc: Incoming, why: String) {
+        try { inc.out.close() } catch (_: IOException) {}
+        inc.file.delete()
+        inc.t.status = why
+        inc.t.active = false
+    }
+
+    private fun parseHash(s: String) = s.takeIf { Regex("^[0-9a-f]{64}$").matches(it) }
+
+    private fun saveToDownloads(file: File, name: String, type: String): Uri {
+        val resolver = app.contentResolver
+        // Name and type come from the other device: keep them from forming a path.
+        val safeName = name.replace(Regex("[/\\\\\\p{Cntrl}]"), "_").trim().take(255).ifBlank { "download" }
+        val safeType = type.takeIf { Regex("^[\\w.+-]+/[\\w.+-]+$").matches(it) } ?: "application/octet-stream"
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, safeName)
+            put(MediaStore.Downloads.MIME_TYPE, safeType)
+            put(MediaStore.Downloads.IS_PENDING, 1)
+        }
+        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: throw IOException("Downloads is not available")
+        try {
+            resolver.openOutputStream(uri)!!.use { out -> file.inputStream().use { it.copyTo(out, 1 shl 16) } }
+            values.clear()
+            values.put(MediaStore.Downloads.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+            return uri
+        } catch (e: Exception) {
+            resolver.delete(uri, null, null)
+            throw e
+        }
+    }
+
+    // ── Sending ─────────────────────────────────────────────────────────────
+
+    private suspend fun sendOne(uri: Uri) {
+        val resolver = app.contentResolver
+        val (name, size) = withContext(Dispatchers.IO) {
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use {
+                if (!it.moveToFirst()) null
+                else (it.getString(0) ?: "file") to (if (it.isNull(1)) -1L else it.getLong(1))
+            }
+        } ?: ("file" to -1L)
+        val type = resolver.getType(uri) ?: "application/octet-stream"
+        when {
+            size <= 0 -> { notice = "$name is empty or its size is unknown."; return }
+            size > MAX_FILE_BYTES -> { notice = "$name is over the 5 GB limit."; return }
+            name.length > 255 -> { notice = "File names must be at most 255 characters."; return }
+            conn != Conn.Open -> { notice = "Not connected."; return }
+        }
+
+        val id = UUID.randomUUID().toString()
+        val t = Transfer(id, name, type, size, outgoing = true)
+        transfers.add(0, t)
+        val info = JSONObject().put("id", id).put("name", name).put("fileType", type).put("size", size)
+            .put("compressed", false)
+
+        // Nothing is sent until a receiver accepts.
+        val pending = CompletableDeferred<Answer>()
+        answers[id] = pending
+        emit(JSONObject(info.toString()).put("type", "file-offer"))
+        val answer = withTimeoutOrNull(OFFER_TIMEOUT_MS) { pending.await() } ?: Answer("timeout")
+        answers.remove(id)
+        declines.remove(id)
+        if (answer.kind != "accept") {
+            emit(JSONObject().put("type", "file-abort").put("id", id).put("name", name))
+            t.status = when (answer.kind) {
+                "decline" -> "Declined"
+                "timeout" -> "Nobody accepted in time"
+                "cancelled" -> "Cancelled"
+                else -> "Connection lost"
+            }
+            t.active = false
+            return
+        }
+
+        // Auto: the live direct link to the receiver if it has one, else the relay.
+        val pipe = if (answer.p2p) p2p.openChannel(answer.from, id, AUTO_CHECK_WAIT_MS) else null
+        if (t.cancelled) { pipe?.close(); return fail(t, "Cancelled") }
+        if (pipe != null) sendOverP2P(uri, t, pipe) else sendOverRelay(uri, t, info)
+    }
+
+    private suspend fun sendOverRelay(uri: Uri, t: Transfer, info: JSONObject) {
+        val socket = ws ?: return fail(t, "Connection lost")
+        emit(JSONObject(info.toString()).put("type", "file-start"))
+        t.status = "Sending · relay"
+        val header = JSONObject(info.toString()).put("type", "file-chunk").put("channel", channel)
+            .toString().toByteArray()
+        val hasher = ChunkHasher()
+        val problem = stream(uri, t, Wire.pickChunkSize(t.size)) { buf, n ->
+            // Back-pressure: OkHttp closes the socket if its queue passes 16 MiB.
+            while (socket.queueSize() > MAX_QUEUED_BYTES && ws === socket) delay(50)
+            hasher.add(buf, 0, n)
+            ws === socket && socket.send(Wire.frame(header, buf, n).toByteString())
+        }
+        if (problem != null) return fail(t, problem)
+        emit(JSONObject(info.toString()).put("type", "file-done").put("sha256", hasher.hex()))
+        t.status = "Sent · relay"
+        t.active = false
+    }
+
+    /** Raw chunks over a DataChannel, then {"t":"done"}; the Worker never sees the bytes. */
+    private suspend fun sendOverP2P(uri: Uri, t: Transfer, pipe: Pipe) {
+        t.status = "Sending · direct (P2P)"
+        val hasher = ChunkHasher()
+        val problem = stream(uri, t, P2P_CHUNK_BYTES) { buf, n ->
+            while (pipe.dc.bufferedAmount() > P2P_HIGH_WATER && !pipe.closed) delay(10)
+            hasher.add(buf, 0, n)
+            !pipe.closed && pipe.send(buf, 0, n)
+        }
+        if (problem != null) {
+            pipe.sendText("""{"t":"abort"}""")
+            pipe.close()
+            return fail(t, if (problem == "Connection lost") "The direct connection dropped" else problem)
+        }
+        pipe.sendText(JSONObject().put("t", "done").put("sha256", hasher.hex()).toString())
+        // Closing with data still queued would drop it.
+        while (!pipe.closed && pipe.dc.bufferedAmount() > 0) delay(50)
+        scope.launch { delay(2_000); pipe.close() }
+        t.status = "Sent · direct (P2P)"
+        t.active = false
+    }
+
+    /**
+     * Read the file in chunks of [chunkSize] and hand each to [send], which
+     * returns false if it could not go out. Returns why it stopped, or null.
+     */
+    private suspend fun stream(
+        uri: Uri, t: Transfer, chunkSize: Int,
+        send: suspend (ByteArray, Int) -> Boolean,
+    ): String? {
+        val buf = ByteArray(chunkSize)
+        try {
+            val input = withContext(Dispatchers.IO) { app.contentResolver.openInputStream(uri) }
+                ?: return "Couldn't open the file"
+            input.use {
+                while (t.bytes < t.size) {
+                    if (t.cancelled) return "Cancelled"
+                    val n = withContext(Dispatchers.IO) {
+                        readFully(input, buf, min(buf.size.toLong(), t.size - t.bytes).toInt())
+                    }
+                    if (n <= 0) break
+                    if (!send(buf, n)) return "Connection lost"
+                    t.bytes += n
+                }
+            }
+        } catch (e: IOException) {
+            return "Couldn't read the file"
+        }
+        return if (t.bytes == t.size) null else "The file changed while sending"
+    }
+
+    private fun fail(t: Transfer, why: String) {
+        emit(JSONObject().put("type", "file-abort").put("id", t.id).put("name", t.name))
+        t.status = why
+        t.active = false
+    }
+
+    private fun readFully(input: InputStream, buf: ByteArray, want: Int): Int {
+        var got = 0
+        while (got < want) {
+            val n = input.read(buf, got, want - got)
+            if (n < 0) break
+            got += n
+        }
+        return got
+    }
+}

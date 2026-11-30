@@ -120,3 +120,29 @@ MIT. See [LICENSE](LICENSE).
 ---
 Originally created by [Jamuel Galicia](https://github.com/jamg26). This is a
 modified fork.
+
+## Android app
+
+`android/` is a native Kotlin (Jetpack Compose) client. It talks to the same
+Worker with the same protocol as the web client, so phones and browsers share
+channels. It sends and receives files and text, verifies SHA-256, and saves
+received files to Downloads. It accepts files from Android's Share menu, opens
+channel links (`https://tf.n3d.site/?channel=…`), shows the channel QR code and
+scans one (the button at the top right).
+
+It connects P2P with the same protocol as the web client (WebRTC, see
+`P2P.kt`) and works like the web's **Auto** mode: direct when the check
+succeeded, relay otherwise. There is no P2P-only or relay-only switch.
+
+The build makes one APK per CPU type (`app-arm64-v8a-release.apk` fits most
+phones) plus `app-universal-release.apk`, because WebRTC is native code.
+
+```bash
+cd android
+./gradlew test assembleRelease   # app/build/outputs/apk/release/app-release.apk
+```
+
+Release signing reads `android/keystore.properties` + `android/release.jks`
+(not committed). The key's SHA-256 must match
+`client/public/.well-known/assetlinks.json`, or channel links open a chooser
+instead of the app.
