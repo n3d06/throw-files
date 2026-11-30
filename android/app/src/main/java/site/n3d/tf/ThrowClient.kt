@@ -422,7 +422,7 @@ class ThrowClient(private val app: Context) {
         scope.launch(Dispatchers.IO) {
             try {
                 t.savedUri = saveToDownloads(inc.file, t.name, t.type)
-                t.status = "Saved · $via" + if (sha256 != null) " ✓" else ""
+                t.status = "Saved · $via"
             } catch (e: Exception) {
                 t.status = "Couldn't save: ${e.message}"
             } finally {
