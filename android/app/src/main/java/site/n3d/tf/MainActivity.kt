@@ -227,12 +227,31 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** An icon-only button; [label] is what screen readers announce. */
+/**
+ * An icon-only button; [label] is what screen readers announce, [feel] the
+ * haptic it gives: a light tap by default, Confirm or Reject for actions
+ * that say yes or no.
+ */
 @Composable
-private fun Action(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) =
-    IconButton(onClick = onClick, shapes = IconButtonDefaults.shapes(), enabled = enabled) {
+private fun Action(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean = true,
+    feel: HapticFeedbackType = HapticFeedbackType.VirtualKey,
+    onClick: () -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    IconButton(onClick = { haptics.performHapticFeedback(feel); onClick() }, shapes = IconButtonDefaults.shapes(), enabled = enabled) {
         Icon(icon, contentDescription = label)
     }
+}
+
+/** [onClick] with a haptic first, for buttons that aren't an [Action]. */
+@Composable
+private fun buzz(feel: HapticFeedbackType, onClick: () -> Unit): () -> Unit {
+    val haptics = LocalHapticFeedback.current
+    return { haptics.performHapticFeedback(feel); onClick() }
+}
 
 /** Shapes the logo cycles through while it doesn't know the connection state yet. */
 private val BusyShapes = listOf(
@@ -308,7 +327,7 @@ private fun RowScope.Status(c: ThrowClient) {
         shape = CircleShape,
         color = scheme.surfaceContainerHigh,
         // Takes only the room the title leaves; a long word is cut with "…", never pushed off screen.
-        modifier = Modifier.weight(1f, fill = false).clickable(enabled = offline, onClickLabel = "Retry") { c.retry() },
+        modifier = Modifier.weight(1f, fill = false).clickable(enabled = offline, onClickLabel = "Retry", onClick = buzz(HapticFeedbackType.VirtualKey) { c.retry() }),
     ) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).background(dot, CircleShape))
@@ -330,7 +349,7 @@ private fun CopyButton(text: String, label: String) {
     LaunchedEffect(copied) {
         if (copied) { delay(1500); copied = false }
     }
-    IconButton(onClick = { clipboard.setText(AnnotatedString(text)); copied = true }, shapes = IconButtonDefaults.shapes()) {
+    IconButton(onClick = buzz(HapticFeedbackType.Confirm) { clipboard.setText(AnnotatedString(text)); copied = true }, shapes = IconButtonDefaults.shapes()) {
         AnimatedContent(
             copied,
             transitionSpec = { (scaleIn() + fadeIn()) togetherWith (scaleOut() + fadeOut()) },
@@ -352,6 +371,23 @@ private fun Screen(vm: MainViewModel) {
     val ctx = LocalContext.current
     val focusManager = LocalFocusManager.current
     val snack = remember { SnackbarHostState() }
+    // Events get a buzz too: a file offered, a batch finished, something failed.
+    // Counts from before this screen opened are not replayed.
+    val haptics = LocalHapticFeedback.current
+    val seen = remember { intArrayOf(c.offerBuzz, c.doneBuzz, c.failBuzz) }
+    LaunchedEffect(c.offerBuzz) {
+        if (c.offerBuzz > seen[0]) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        seen[0] = c.offerBuzz
+    }
+    LaunchedEffect(c.doneBuzz) {
+        // Once for a whole batch, when its last file is done.
+        if (c.doneBuzz > seen[1] && c.transfers.none { it.active }) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        seen[1] = c.doneBuzz
+    }
+    LaunchedEffect(c.failBuzz) {
+        if (c.failBuzz > seen[2]) haptics.performHapticFeedback(HapticFeedbackType.Reject)
+        seen[2] = c.failBuzz
+    }
     LaunchedEffect(c.notice) {
         c.notice?.let { c.notice = null; snack.showSnackbar(it) }
     }
@@ -422,7 +458,7 @@ private fun Screen(vm: MainViewModel) {
                         .putExtra(Intent.EXTRA_TEXT, "$SITE/?channel=$channel")
                     ctx.startActivity(Intent.createChooser(send, null))
                 }
-                Action(Icons.AutoMirrored.Filled.Logout, "Leave channel") { c.leave() }
+                Action(Icons.AutoMirrored.Filled.Logout, "Leave channel", feel = HapticFeedbackType.Reject) { c.leave() }
             }
             // Here rather than Scaffold's FAB slot, which only takes touches inside the
             // button itself, so the menu's items above it could not be tapped.
@@ -457,7 +493,7 @@ private fun Screen(vm: MainViewModel) {
             placeholder = { Text("Text or link") },
             maxLines = 6,
             trailingIcon = {
-                Action(Icons.AutoMirrored.Filled.Send, "Send text", c.conn == Conn.Open && vm.sharedText.isNotBlank(), send)
+                Action(Icons.AutoMirrored.Filled.Send, "Send text", c.conn == Conn.Open && vm.sharedText.isNotBlank(), HapticFeedbackType.Confirm, send)
             },
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 32.dp)
                 .focusRequester(focus),
@@ -469,6 +505,7 @@ private fun Screen(vm: MainViewModel) {
 @Composable
 private fun SendMenu(c: ThrowClient, modifier: Modifier, onText: () -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
         if (it.isNotEmpty()) c.sendFiles(it)
     }
@@ -480,7 +517,7 @@ private fun SendMenu(c: ThrowClient, modifier: Modifier, onText: () -> Unit) {
         expanded = expanded,
         modifier = modifier,
         button = {
-            ToggleFloatingActionButton(checked = expanded, onCheckedChange = { expanded = it }) {
+            ToggleFloatingActionButton(checked = expanded, onCheckedChange = { haptics.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff); expanded = it }) {
                 val icon = if (checkedProgress > 0.5f) Icons.Filled.Close else Icons.AutoMirrored.Filled.Send
                 Icon(
                     icon,
@@ -491,7 +528,7 @@ private fun SendMenu(c: ThrowClient, modifier: Modifier, onText: () -> Unit) {
         },
     ) {
         FloatingActionButtonMenuItem(
-            onClick = {
+            onClick = buzz(HapticFeedbackType.VirtualKey) {
                 expanded = false
                 pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
             },
@@ -499,12 +536,12 @@ private fun SendMenu(c: ThrowClient, modifier: Modifier, onText: () -> Unit) {
             text = { Text("Photos") },
         )
         FloatingActionButtonMenuItem(
-            onClick = { expanded = false; pick.launch(arrayOf("*/*")) },
+            onClick = buzz(HapticFeedbackType.VirtualKey) { expanded = false; pick.launch(arrayOf("*/*")) },
             icon = { Icon(Icons.Filled.AttachFile, contentDescription = null) },
             text = { Text("Files") },
         )
         FloatingActionButtonMenuItem(
-            onClick = { expanded = false; onText() },
+            onClick = buzz(HapticFeedbackType.VirtualKey) { expanded = false; onText() },
             icon = { Icon(Icons.Filled.TextFields, contentDescription = null) },
             text = { Text("Text") },
         )
@@ -527,6 +564,7 @@ private fun ChannelCard(c: ThrowClient, modifier: Modifier) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (channel == null) {
                 var code by rememberSaveable { mutableStateOf("") }
+                val joinTyped = buzz(HapticFeedbackType.Confirm) { c.join(code) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = code,
@@ -537,16 +575,16 @@ private fun ChannelCard(c: ThrowClient, modifier: Modifier) {
                         keyboardOptions = KeyboardOptions(
                             capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Go,
                         ),
-                        keyboardActions = KeyboardActions(onGo = { if (ChannelCode.isValid(code)) c.join(code) }),
+                        keyboardActions = KeyboardActions(onGo = { if (ChannelCode.isValid(code)) joinTyped() }),
                         trailingIcon = {
-                            Action(Icons.AutoMirrored.Filled.ArrowForward, "Join", ChannelCode.isValid(code)) {
+                            Action(Icons.AutoMirrored.Filled.ArrowForward, "Join", ChannelCode.isValid(code), HapticFeedbackType.Confirm) {
                                 c.join(code)
                             }
                         },
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(8.dp))
-                    FilledTonalIconButton(shapes = IconButtonDefaults.shapes(), onClick = { c.join(ChannelCode.random()) }) {
+                    FilledTonalIconButton(shapes = IconButtonDefaults.shapes(), onClick = buzz(HapticFeedbackType.Confirm) { c.join(ChannelCode.random()) }) {
                         Icon(Icons.Filled.Add, contentDescription = "New channel")
                     }
                 }
@@ -580,11 +618,11 @@ private fun SharedCard(vm: MainViewModel, modifier: Modifier) {
     Card(modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("${vm.shared.size} shared", Modifier.weight(1f))
-            Action(Icons.Filled.Close, "Discard shared files") { vm.shared.clear() }
+            Action(Icons.Filled.Close, "Discard shared files", feel = HapticFeedbackType.Reject) { vm.shared.clear() }
             FilledIconButton(
                 shapes = IconButtonDefaults.shapes(),
                 enabled = c.conn == Conn.Open,
-                onClick = { c.sendFiles(vm.shared.toList()); vm.shared.clear() },
+                onClick = buzz(HapticFeedbackType.Confirm) { c.sendFiles(vm.shared.toList()); vm.shared.clear() },
             ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send shared files") }
         }
     }
@@ -611,7 +649,7 @@ private fun OfferCard(c: ThrowClient, o: Offer, modifier: Modifier) {
                     buttonGroupContent = {
                         val press = remember { MutableInteractionSource() }
                         OutlinedIconButton(
-                            onClick = { c.decline(o) },
+                            onClick = buzz(HapticFeedbackType.Reject) { c.decline(o) },
                             shapes = IconButtonDefaults.shapes(),
                             interactionSource = press,
                             modifier = Modifier.weight(1f).animateWidth(press),
@@ -623,7 +661,7 @@ private fun OfferCard(c: ThrowClient, o: Offer, modifier: Modifier) {
                     buttonGroupContent = {
                         val press = remember { MutableInteractionSource() }
                         FilledIconButton(
-                            onClick = { c.accept(o) },
+                            onClick = buzz(HapticFeedbackType.Confirm) { c.accept(o) },
                             shapes = IconButtonDefaults.shapes(),
                             interactionSource = press,
                             modifier = Modifier.weight(1f).animateWidth(press),
@@ -669,7 +707,7 @@ private fun TransferRow(c: ThrowClient, t: Transfer, modifier: Modifier) {
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
-                if (t.active) Action(Icons.Filled.Close, "Cancel") { c.cancel(t) }
+                if (t.active) Action(Icons.Filled.Close, "Cancel", feel = HapticFeedbackType.Reject) { c.cancel(t) }
                 t.savedUri?.let { uri -> Action(Icons.AutoMirrored.Filled.OpenInNew, "Open") { open(uri) } }
             }
             val uri = t.savedUri
@@ -682,7 +720,7 @@ private fun TransferRow(c: ThrowClient, t: Transfer, modifier: Modifier) {
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp)
                             .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
-                            .clickable { open(uri) },
+                            .clickable(onClick = buzz(HapticFeedbackType.VirtualKey) { open(uri) }),
                     )
                 }
             }

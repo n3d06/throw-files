@@ -143,6 +143,11 @@ class ThrowClient(private val app: Context) {
     val transfers = mutableStateListOf<Transfer>()
     val texts = mutableStateListOf<TextMsg>()
 
+    /** Bumped when something worth a buzz happens; the screen turns them into haptics. */
+    var offerBuzz by mutableIntStateOf(0); private set
+    var doneBuzz by mutableIntStateOf(0); private set
+    var failBuzz by mutableIntStateOf(0); private set
+
     /** Joined a channel (its code) or left (null). Called on the protocol thread. */
     var onChannelChanged: (String?) -> Unit = {}
     /** A new file offer arrived, or one went away (accepted, declined, withdrawn). */
@@ -422,7 +427,7 @@ class ThrowClient(private val app: Context) {
                 offers.add(offer)
                 touch()
                 // The rest of a batch the user already took comes in without asking again.
-                if (batch != null && batch.id in acceptedBatches) accept(offer) else onOffer(offer)
+                if (batch != null && batch.id in acceptedBatches) accept(offer) else { offerBuzz++; onOffer(offer) }
             }
             "file-accept" -> answers[id]?.complete(Answer(
                 "accept", msg.optBoolean("p2p"), msg.optString("from").takeIf { it.isNotEmpty() },
@@ -533,6 +538,7 @@ class ThrowClient(private val app: Context) {
                 if (shown.isSuccess) {
                     t.savedUri = uri
                     t.status = "Saved · $via"
+                    doneBuzz++
                 } else {
                     deleteQuietly(uri)
                     t.status = "Couldn't save: ${shown.exceptionOrNull()?.message}"
@@ -546,6 +552,7 @@ class ThrowClient(private val app: Context) {
     }
 
     private fun discard(inc: Incoming, why: String) {
+        failBuzz++
         inc.watchdog?.cancel()
         inc.t.status = why
         inc.t.active = false
@@ -663,6 +670,7 @@ class ThrowClient(private val app: Context) {
         if (problem != null) return fail(t, problem)
         emit(JSONObject(info.toString()).put("type", "file-done").put("sha256", hasher.hex()))
         t.status = "Sent · Relay"
+        doneBuzz++
         t.active = false
     }
 
@@ -684,6 +692,7 @@ class ThrowClient(private val app: Context) {
         while (!pipe.closed && pipe.dc.bufferedAmount() > 0) delay(50)
         scope.launch { delay(2_000); pipe.close() }
         t.status = "Sent · P2P"
+        doneBuzz++
         t.active = false
     }
 
@@ -720,6 +729,7 @@ class ThrowClient(private val app: Context) {
     }
 
     private fun fail(t: Transfer, why: String) {
+        failBuzz++
         emit(JSONObject().put("type", "file-abort").put("id", t.id).put("name", t.name))
         t.status = why
         t.active = false
