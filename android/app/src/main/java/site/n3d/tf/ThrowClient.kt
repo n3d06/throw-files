@@ -62,6 +62,8 @@ private const val PING_MS = 25_000L
 /** Transfers and texts kept on screen. */
 private const val MAX_ITEMS = 50
 private const val LAST_CHANNEL = "last_channel"
+/** Leave a channel after this long with nothing sent or received, so the background service stops. */
+private const val IDLE_LEAVE_MS = 60 * 60 * 1000L
 private const val MAX_RECONNECTS = 10
 private const val TAG = "ThrowClient"
 
@@ -165,6 +167,27 @@ class ThrowClient(private val app: Context) {
     private val acceptedBatches = HashSet<String>()
     private val declinedBatches = HashSet<String>()
 
+    /** False while the app is on screen: nobody gets dropped from a channel they're looking at. */
+    var canAutoLeave: () -> Boolean = { true }
+    @Volatile private var lastActivity = System.currentTimeMillis()
+
+    /** Something was sent, received or looked at: the idle hour starts again. */
+    fun touch() { lastActivity = System.currentTimeMillis() }
+
+    init {
+        scope.launch {
+            while (true) {
+                delay(60_000)
+                if (channel != null && transfers.none { it.active } && offers.isEmpty() &&
+                    System.currentTimeMillis() - lastActivity > IDLE_LEAVE_MS && canAutoLeave()
+                ) {
+                    notice = "Left $channel after an hour without use"
+                    leave()
+                }
+            }
+        }
+    }
+
     // ── Public API (safe from any thread) ───────────────────────────────────
 
     fun join(code: String) = scope.launch {
@@ -173,6 +196,7 @@ class ThrowClient(private val app: Context) {
         p2p.reset()
         channel = code
         onChannelChanged(code)
+        touch()
         prefs.edit().putString(LAST_CHANNEL, code).apply()
         attempts = 0
         connect()
@@ -260,6 +284,7 @@ class ThrowClient(private val app: Context) {
         if (conn != Conn.Open) { notice = "Not connected"; return@launch }
         emit(JSONObject().put("type", "text").put("id", UUID.randomUUID().toString()).put("text", text))
         addText(TextMsg(text, incoming = false))
+        touch()
     }
 
     /**
@@ -267,6 +292,7 @@ class ThrowClient(private val app: Context) {
      * batch, so the receiver answers once; a no (or no answer) stops the rest.
      */
     fun sendFiles(uris: List<Uri>) = scope.launch {
+        touch()
         sendLock.withLock {
             val metas = uris.map { it to describe(it) }
             val batch = if (uris.size > 1) {
@@ -394,6 +420,7 @@ class ThrowClient(private val app: Context) {
                 }
                 val offer = Offer(id, name, typeFor(name, msg.optString("fileType")), size, batch)
                 offers.add(offer)
+                touch()
                 // The rest of a batch the user already took comes in without asking again.
                 if (batch != null && batch.id in acceptedBatches) accept(offer) else onOffer(offer)
             }
@@ -420,6 +447,7 @@ class ThrowClient(private val app: Context) {
                 val text = msg.optString("text")
                 if (msg.optString("channel") == channel && text.isNotBlank()) {
                     addText(TextMsg(text.take(MAX_TEXT_CHARS), incoming = true))
+                    touch()
                 }
             }
         }
@@ -470,6 +498,7 @@ class ThrowClient(private val app: Context) {
         }
         inc.t.bytes += len
         inc.lastData = System.currentTimeMillis()
+        touch()
         // [buf] is never reused (one array per frame or message), so it can be queued as is.
         scope.launch(disk) {
             val out = inc.out
@@ -681,6 +710,7 @@ class ThrowClient(private val app: Context) {
                     if (n <= 0) break
                     if (!send(buf, n)) return "Connection lost"
                     t.bytes += n
+                    touch()
                 }
             }
         } catch (e: IOException) {

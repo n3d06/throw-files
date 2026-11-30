@@ -55,7 +55,11 @@ import {
 import {
   canSaveToDisk,
   MemorySink,
+  canSaveToFolder,
+  openInFolder,
   openReceiveSink,
+  pickFolder,
+  type FolderHandle,
   type ReceiveSink,
 } from "../../utils/receive-sink";
 import { parseControl } from "../../utils/p2p";
@@ -236,6 +240,8 @@ export const Home = memo(() => {
   const declinedBatches = useRef(new Set<string>());
   /** acceptOffer for the socket handlers, which are registered only once. */
   const autoAcceptRef = useRef<(offer: IncomingOffer) => void>(() => {});
+  /** The folder each accepted batch is being written into. */
+  const batchFolders = useRef(new Map<string, FolderHandle>());
   offersRef.current = offers;
   /** The save picker is open for the current offer. */
   const [accepting, setAccepting] = useState(false);
@@ -496,33 +502,9 @@ export const Home = memo(() => {
         return;
       }
 
-      if (files.length === 1) {
-        await uploader.submitFiles(files as SubmitFile[], channel);
-        return;
-      }
-
-      try {
-        addToast("Compressing", `Zipping ${files.length} files…`, "info");
-        const zip = new (await import("jszip")).default();
-        files.forEach((file) => zip.file(file.name, file));
-        const blob = await zip.generateAsync({ type: "blob" });
-        const archive = new File(
-          [blob],
-          `throwfiles-${Date.now()}.zip`,
-          { type: "application/zip" },
-        ) as SubmitFile;
-        archive.compressed = true;
-        await uploader.submitFiles([archive], channel);
-      } catch (error) {
-        addToast(
-          "Compression failed",
-          error instanceof Error
-            ? error.message
-            : "Those files could not be zipped.",
-          "error",
-        );
-        if (fileRef.current) fileRef.current.value = "";
-      }
+      // Several files go as one batch: each arrives on its own, the receiver
+      // answers once.
+      await uploader.submitFiles(files as SubmitFile[], channel);
     },
     [addToast, uploader],
   );
@@ -657,15 +639,28 @@ export const Home = memo(() => {
       setAccepting(true);
       let sink: ReceiveSink | null;
       try {
-        // A batch stays in the tab: the save picker can only open on a click,
-        // and the batch's later files arrive with nobody clicking.
-        sink = offer.batch ? new MemorySink() : await openReceiveSink(offer.name);
+        if (offer.batch) {
+          // A batch asks for one folder on the Accept click; the batch's later
+          // files arrive with nobody clicking, so they reuse it. Without a
+          // folder picker the batch stays in the tab until saved.
+          let folder = batchFolders.current.get(offer.batch.id) ?? null;
+          if (!auto && canSaveToFolder()) {
+            folder = await pickFolder();
+            if (!folder) return; // picker closed: the prompt stays open
+            batchFolders.current.set(offer.batch.id, folder);
+          }
+          sink = folder ? await openInFolder(folder, offer.name) : new MemorySink();
+        } else {
+          sink = await openReceiveSink(offer.name);
+        }
       } catch (error) {
         addToast(
           "Can't save there",
           error instanceof Error ? error.message : "Pick another location.",
           "error",
         );
+        // Nobody is there to pick again: say no so the sender doesn't wait.
+        if (auto) socket.emit("file-decline", { id: offer.id });
         return;
       } finally {
         setAccepting(false);
@@ -1378,7 +1373,9 @@ export const Home = memo(() => {
                 onClick={() => void acceptOffer(offers[0])}
                 loading={accepting}
               >
-                {offers[0].batch ? "Accept all" : canSaveToDisk() ? "Accept and choose where" : "Accept"}
+                {offers[0].batch
+                  ? canSaveToFolder() ? "Accept and choose folder" : "Accept all"
+                  : canSaveToDisk() ? "Accept and choose where" : "Accept"}
               </Button>
             </S.ModalFooter>
           )
@@ -1400,7 +1397,11 @@ export const Home = memo(() => {
             </S.OfferFile>
             <p>
               {offers[0].batch
-                ? `Another device on #${joinedChannel} wants to send you ${offers[0].batch.count} files. They will stay in this tab until you press Save.`
+                ? `Another device on #${joinedChannel} wants to send you ${offers[0].batch.count} files. ${
+                    canSaveToFolder()
+                      ? "They will be written straight into the folder you choose."
+                      : "They will stay in this tab until you press Save."
+                  }`
                 : `Another device on #${joinedChannel} wants to send you this file. ${
                     canSaveToDisk()
                       ? "It will be written straight to the place you choose."
@@ -1827,7 +1828,18 @@ export const Home = memo(() => {
 
           {readyFiles.length > 0 && (
             <S.Section>
-            <S.SectionLabel>Received — {readyFiles.length}</S.SectionLabel>
+            <S.SectionLabel>
+              Received — {readyFiles.length}
+              {/* Where files can't go straight to a folder, one click saves them all. */}
+              {readyFiles.filter((f) => !f.savedToDisk).length > 1 && (
+                <Button
+                  variant="text"
+                  onClick={() => readyFiles.filter((f) => !f.savedToDisk).forEach(saveFile)}
+                >
+                  Save all
+                </Button>
+              )}
+            </S.SectionLabel>
             <S.ReadyList aria-label="Received files">
               {readyFiles.map((file) => (
                 <S.ReadyItem key={file.id}>

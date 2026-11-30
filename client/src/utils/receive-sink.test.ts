@@ -3,6 +3,8 @@ import {
   DiskSink,
   MemorySink,
   SINK_BATCH_BYTES,
+  numberedName,
+  safeFileName,
   type SaveFileHandle,
 } from "./receive-sink";
 
@@ -81,5 +83,21 @@ describe("DiskSink", () => {
     const file = await sink.close();
     expect(stream.write).toHaveBeenCalledTimes(3); // two full batches + the rest
     expect(file.size).toBe(count * chunk.byteLength);
+  });
+});
+
+describe("folder names", () => {
+  test("strips path parts and forbidden characters", () => {
+    expect(safeFileName("../../etc/passwd")).toBe("__.._etc_passwd");
+    expect(safeFileName('a:b*c?"<>|.jpg')).toBe("a_b_c_____.jpg");
+    expect(safeFileName("..")).toBe("_");
+    expect(safeFileName("   ")).toBe("download");
+  });
+
+  test("numbers duplicates before the extension", () => {
+    expect(numberedName("a.jpg", 0)).toBe("a.jpg");
+    expect(numberedName("a.jpg", 2)).toBe("a (2).jpg");
+    expect(numberedName("README", 1)).toBe("README (1)");
+    expect(numberedName(".env", 1)).toBe(".env (1)");
   });
 });

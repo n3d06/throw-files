@@ -50,6 +50,7 @@ class App : Application() {
             }
             onOffer = { if (!visible) notifyOffer(it) }
             onOfferGone = { NotificationManagerCompat.from(this@App).cancel(it.hashCode()) }
+            canAutoLeave = { !visible }
         }
     }
 

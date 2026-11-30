@@ -29,7 +29,7 @@ A file takes one of two paths, picked by the **Auto / P2P / Relay** switch:
 ## Features
 
 - **Nothing stored**: no database, no file retention, no accounts.
-- **Multiple files**: zipped client-side into one archive.
+- **Multiple files**: sent as one batch. The receiver answers once ("Receive 6 files?") and each file arrives on its own.
 - **Text snippets**: send text, links or code (up to 50,000 characters) to the
   other devices; each arrives with a Copy button. Kept in the tab only.
 - **Explicit saves**: received files stay in the tab until you press Save.
@@ -44,7 +44,7 @@ A file takes one of two paths, picked by the **Auto / P2P / Relay** switch:
 
 - **Backend**: TypeScript on Cloudflare Workers, one Durable Object per channel,
   WebSocket Hibernation API.
-- **Frontend**: React 18, Rsbuild, styled-components, JSZip, qrcode-generator.
+- **Frontend**: React 18, Rsbuild, styled-components, qrcode-generator.
 - The Worker also serves the built frontend (`client/build`) as static assets,
   so one deploy covers both.
 

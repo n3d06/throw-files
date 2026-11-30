@@ -125,6 +125,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.material3.CardDefaults
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.animation.fadeIn
@@ -142,6 +143,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -179,6 +182,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         (application as App).visible = false
+        // The idle hour counts from when the user stops looking.
+        vm.client.touch()
         super.onStop()
     }
 
@@ -508,9 +513,18 @@ private fun SendMenu(c: ThrowClient, modifier: Modifier, onText: () -> Unit) {
 
 @Composable
 private fun ChannelCard(c: ThrowClient, modifier: Modifier) {
-    Card(modifier.fillMaxWidth()) {
+    val channel = c.channel
+    val clipboard = LocalClipboardManager.current
+    val haptics = LocalHapticFeedback.current
+    // On a channel, the whole card copies the code. A short buzz confirms it:
+    // Android 12 and older show nothing on screen when something is copied.
+    val copyOnTap = if (channel == null) Modifier else Modifier.clip(CardDefaults.shape)
+        .clickable(onClickLabel = "Copy code") {
+            clipboard.setText(AnnotatedString(channel))
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        }
+    Card(modifier.fillMaxWidth().then(copyOnTap)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            val channel = c.channel
             if (channel == null) {
                 var code by rememberSaveable { mutableStateOf("") }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -543,7 +557,6 @@ private fun ChannelCard(c: ThrowClient, modifier: Modifier) {
                         style = MaterialTheme.typography.headlineLargeEmphasized,
                         fontFamily = FontFamily.Monospace,
                     )
-                    CopyButton(channel, "Copy code")
                     Spacer(Modifier.weight(1f))
                     if (c.conn == Conn.Open) {
                         Icon(

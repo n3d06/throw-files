@@ -15,6 +15,7 @@ import {
   MAX_FILE_BYTES,
   MAX_FILENAME_LENGTH,
   pickChunkSize,
+  type Batch,
 } from "./transfer";
 
 /** What the uploader needs from the connections made when devices joined. */
@@ -237,12 +238,22 @@ class ThrowFileUpload {
    * over a single socket and fought over the shared back-pressure gate.
    */
   async submitFiles(files: SubmitFile[], channel: string): Promise<void> {
+    // Several files go as one batch: the receiver answers once for all of them.
+    const batch: Batch | undefined =
+      files.length > 1
+        ? { id: crypto.randomUUID(), count: files.length, size: files.reduce((s, f) => s + f.size, 0) }
+        : undefined;
     for (const file of files) {
-      await this.uploadFile(file, channel);
+      await this.uploadFile(file, channel, batch);
+      // A no (or no answer) to one file of a batch is a no to the rest.
+      if (batch && this.stoppedBatches.has(batch.id)) break;
     }
   }
 
-  private async uploadFile(file: SubmitFile, channel: string): Promise<void> {
+  /** Batches whose receiver declined, or never answered. */
+  private stoppedBatches = new Set<string>();
+
+  private async uploadFile(file: SubmitFile, channel: string, batch?: Batch): Promise<void> {
     if (file.size > MAX_FILE_BYTES) {
       this.fail(null, UploadError.TooLarge, {
         message: `${file.name} is ${formatFileSize(file.size)} — the limit is ${formatFileSize(MAX_FILE_BYTES)}.`,
@@ -288,9 +299,11 @@ class ThrowFileUpload {
       fileType: info.type,
       size: info.size,
       compressed: info.compressed,
+      ...(batch && { batch: batch.id, batchCount: batch.count, batchSize: batch.size }),
     });
     const { answer, p2p: receiverP2P, from } = await this.awaitAnswer(id);
     if (answer !== "accept") {
+      if (batch) this.stoppedBatches.add(batch.id);
       this.cleanup(id);
       // Closes the prompt on every other device still showing this offer.
       this.socket.emit("file-abort", { id: info.id, name: info.name });

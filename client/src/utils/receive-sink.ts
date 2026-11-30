@@ -170,3 +170,65 @@ export async function openReceiveSink(
   }
   return new DiskSink(handle, await handle.createWritable());
 }
+
+/** A folder the user picked; files are created in it one by one. */
+export interface FolderHandle {
+  getFileHandle(name: string, options?: { create?: boolean }): Promise<SaveFileHandle>;
+}
+
+/** Whether this browser can write received files into a folder the user picks. */
+export function canSaveToFolder(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof (window as { showDirectoryPicker?: unknown }).showDirectoryPicker === "function"
+  );
+}
+
+/**
+ * Ask for a folder to save a batch into. Must run inside a user gesture (the
+ * Accept click). Resolves to null if the user closed the picker.
+ */
+export async function pickFolder(): Promise<FolderHandle | null> {
+  const picker = (window as unknown as {
+    showDirectoryPicker: (options?: { mode?: "readwrite" }) => Promise<FolderHandle>;
+  }).showDirectoryPicker;
+  try {
+    return await picker({ mode: "readwrite" });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") return null;
+    throw error;
+  }
+}
+
+/**
+ * A safe name for a file another device named: no path separators or
+ * characters Windows forbids, and never "." or "..".
+ */
+export function safeFileName(name: string): string {
+  const cleaned = name.replace(/[\/:*?"<>|\u0000-\u001f]/g, "_").replace(/^\.+/, "_").trim();
+  return cleaned.slice(0, 255) || "download";
+}
+
+/** "a.jpg", then "a (1).jpg", "a (2).jpg"…: the n-th name to try. */
+export function numberedName(name: string, n: number): string {
+  if (n === 0) return name;
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? `${name.slice(0, dot)} (${n})${name.slice(dot)}` : `${name} (${n})`;
+}
+
+/** A new file in `folder` for `name`; an existing file is never overwritten. */
+export async function openInFolder(folder: FolderHandle, name: string): Promise<ReceiveSink> {
+  const safe = safeFileName(name);
+  for (let n = 0; n < 1000; n++) {
+    const candidate = numberedName(safe, n);
+    try {
+      await folder.getFileHandle(candidate);
+      continue; // taken
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "NotFoundError")) throw error;
+    }
+    const handle = await folder.getFileHandle(candidate, { create: true });
+    return new DiskSink(handle, await handle.createWritable());
+  }
+  throw new Error(`Too many files named ${safe} in that folder.`);
+}
