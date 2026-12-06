@@ -58,6 +58,9 @@ import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -177,6 +180,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Files shared into the app, waiting for the user to press Send. */
     val shared = mutableStateListOf<Uri>()
     var sharedText by mutableStateOf("")
+    val updates = Updates(app)
+
+    init {
+        viewModelScope.launch { updates.check() }
+    }
 }
 
 class MainActivity : ComponentActivity() {
@@ -442,6 +450,7 @@ private fun Screen(vm: MainViewModel) {
                 contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 112.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                vm.updates.available?.let { u -> item(key = "update") { UpdateCard(vm.updates, u, Modifier.animateItem()) } }
                 item(key = "channel") { ChannelCard(c, Modifier.animateItem()) }
                 if (channel != null && vm.shared.isNotEmpty()) item(key = "shared") { SharedCard(vm, Modifier.animateItem()) }
                 items(c.offers, key = { "offer-" + it.id }) { OfferCard(c, it, Modifier.animateItem()) }
@@ -510,7 +519,11 @@ private fun hasPlayServices(ctx: Context) =
     GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(ctx) == ConnectionResult.SUCCESS
 
 private fun scannerClient(ctx: Context) = GmsBarcodeScanning.getClient(
-    ctx, GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build(),
+    ctx, GmsBarcodeScannerOptions.Builder()
+        .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+        // Zooms in by itself on a code that is small or far away.
+        .enableAutoZoom()
+        .build(),
 )
 
 /** Downloads Google's scanner in the background, if it isn't on the phone yet. */
@@ -668,6 +681,33 @@ private fun ChannelCard(c: ThrowClient, modifier: Modifier) {
 }
 
 /** Files shared into the app from another app, waiting to be sent. */
+/** A newer version is out: download it, or hide the card until the next one. */
+@Composable
+private fun UpdateCard(updates: Updates, u: Update, modifier: Modifier) {
+    val ctx = LocalContext.current
+    val download = buzz(HapticFeedbackType.Confirm) {
+        // The browser downloads the APK; opening it from there installs the update.
+        try {
+            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u.url)))
+        } catch (_: ActivityNotFoundException) {
+        }
+    }
+    Card(
+        modifier.fillMaxWidth().clip(CardDefaults.shape).clickable(onClickLabel = "Download update", onClick = download),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.SystemUpdate, contentDescription = null)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("ThrowFiles ${u.version} is out", fontWeight = FontWeight.Medium)
+                Text("Tap to download", style = MaterialTheme.typography.bodySmall)
+            }
+            Action(Icons.Filled.Close, "Hide update", feel = HapticFeedbackType.Reject) { updates.dismiss() }
+        }
+    }
+}
+
 @Composable
 private fun SharedCard(vm: MainViewModel, modifier: Modifier) {
     val c = vm.client
