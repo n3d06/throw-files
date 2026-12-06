@@ -2,5 +2,5 @@
 -keep class org.webrtc.** { *; }
 # ML Kit builds its parts from class names listed in the manifest, by
 # reflection. Without this R8 strips the registrars' constructors and
-# BarcodeScanning.getClient() fails with a NullPointerException.
+# the QR scanner fails with a NullPointerException.
 -keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); *; }

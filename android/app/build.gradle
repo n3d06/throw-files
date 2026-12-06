@@ -24,12 +24,16 @@ android {
     }
     // WebRTC is native code, so one APK per CPU type keeps each small;
     // the universal APK runs everywhere. x86_64 is only for the emulator.
+    // -Pabi=arm64-v8a builds only that APK. (Not android.injected.build.abi:
+    // that marks the APK testOnly, and phones refuse to install it.)
+    def onlyAbi = project.findProperty("abi")
     splits {
         abi {
             enable true
             reset()
-            include "arm64-v8a", "armeabi-v7a", "x86_64"
-            universalApk true
+            if (onlyAbi) include(*onlyAbi.split(","))
+            else include "arm64-v8a", "armeabi-v7a", "x86_64"
+            universalApk !onlyAbi
         }
     }
     signingConfigs {
@@ -70,13 +74,11 @@ dependencies {
     implementation "io.getstream:stream-webrtc-android:1.3.10"
     // Draws the channel QR code.
     implementation "com.google.zxing:core:3.5.3"
-    // QR scanner: CameraX preview + ML Kit's bundled model, so it works
-    // offline and without Play services, and gives the code's corners.
-    implementation "androidx.camera:camera-camera2:1.7.0"
-    implementation "androidx.camera:camera-lifecycle:1.7.0"
-    implementation "androidx.camera:camera-view:1.7.0"
-    implementation "androidx.camera:camera-mlkit-vision:1.7.0"
-    implementation "com.google.mlkit:barcode-scanning:17.3.0"
+    // QR scanner: Google's, from Play services, the one Google's own apps use.
+    // Phones without Play services type the code, or scan the QR with their
+    // own camera app: it is a link that opens this app.
+    implementation "com.google.android.gms:play-services-code-scanner:16.1.0"
+    implementation "com.google.android.gms:play-services-base:18.11.1"
     testImplementation "junit:junit:4.13.2"
     // Real org.json for JVM unit tests; android.jar only has stubs.
     testImplementation "org.json:json:20240303"

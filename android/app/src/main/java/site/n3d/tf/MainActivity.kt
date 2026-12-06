@@ -159,6 +159,15 @@ import androidx.lifecycle.AndroidViewModel
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
+import com.google.android.gms.common.moduleinstall.ModuleInstall
+import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
+import com.google.mlkit.common.MlKitException
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -399,10 +408,9 @@ private fun Screen(vm: MainViewModel) {
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
-    var scanning by rememberSaveable { mutableStateOf(false) }
-    val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) scanning = true else c.notice = "ThrowFiles needs the camera to scan a QR code"
-    }
+    // Play services fetches the scanner on first use; ask for it now so the
+    // first tap on Scan opens it instead of waiting for a download.
+    LaunchedEffect(Unit) { prefetchScanner(ctx) }
     val channel = c.channel
     var showQr by rememberSaveable { mutableStateOf(false) }
     // Text shared into the app opens the text sheet straight away.
@@ -419,8 +427,7 @@ private fun Screen(vm: MainViewModel) {
                 },
                 actions = {
                     Action(Icons.Filled.QrCodeScanner, "Scan QR code") {
-                        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) scanning = true
-                        else askCamera.launch(Manifest.permission.CAMERA)
+                        scanQr(ctx, c, haptics)
                     }
                 },
             )
@@ -458,11 +465,6 @@ private fun Screen(vm: MainViewModel) {
             if (channel != null) SendMenu(c, Modifier.align(Alignment.BottomEnd)) { showText = true }
         }
     }
-    if (scanning) QrScanner(
-        accept = { channelFrom(it) != null },
-        onResult = { raw -> scanning = false; channelFrom(raw)?.let(c::join) },
-        onClose = { scanning = false },
-    )
     if (showQr && channel != null) ModalBottomSheet(onDismissRequest = { showQr = false }) {
         val qr = remember(channel) { qrBitmap("$SITE/?channel=$channel") }
         // As wide as the sheet allows, with the same margin on every side.
@@ -504,6 +506,49 @@ private fun Screen(vm: MainViewModel) {
  * Anything else is null, so the scanner skips other apps' QR codes instead of
  * reading six letters out of some unrelated URL.
  */
+private fun hasPlayServices(ctx: Context) =
+    GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(ctx) == ConnectionResult.SUCCESS
+
+private fun scannerClient(ctx: Context) = GmsBarcodeScanning.getClient(
+    ctx, GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build(),
+)
+
+/** Downloads Google's scanner in the background, if it isn't on the phone yet. */
+private fun prefetchScanner(ctx: Context) {
+    if (!hasPlayServices(ctx)) return
+    ModuleInstall.getClient(ctx).installModules(
+        ModuleInstallRequest.newBuilder().addApi(scannerClient(ctx)).build()
+    )
+}
+
+/**
+ * Opens Google's QR scanner (Play services draws it; no camera permission
+ * needed) and joins the channel it reads. Phones without Play services,
+ * such as Chinese ROMs, are told the two ways that still work.
+ */
+private fun scanQr(ctx: Context, c: ThrowClient, haptics: HapticFeedback) {
+    if (!hasPlayServices(ctx)) {
+        c.notice = "No Google Play services: type the code, or scan with the camera app"
+        return
+    }
+    scannerClient(ctx).startScan()
+        .addOnSuccessListener { barcode ->
+            val code = barcode.rawValue?.let(::channelFrom)
+            if (code != null) {
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                c.join(code)
+            } else {
+                haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                c.notice = "Not a ThrowFiles QR code"
+            }
+        }
+        .addOnFailureListener { e ->
+            c.notice = if ((e as? MlKitException)?.errorCode == MlKitException.UNAVAILABLE)
+                "The QR scanner is still downloading, try again in a moment"
+            else "Couldn't open the QR scanner"
+        }
+}
+
 private fun channelFrom(raw: String): String? {
     val text = raw.trim()
     val code = if ("://" in text) runCatching { Uri.parse(text).getQueryParameter("channel") }.getOrNull() ?: return null
