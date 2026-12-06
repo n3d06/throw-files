@@ -159,8 +159,6 @@ import androidx.lifecycle.AndroidViewModel
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
-import com.journeyapps.barcodescanner.ScanContract
-import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -401,11 +399,9 @@ private fun Screen(vm: MainViewModel) {
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
-    val scan = rememberLauncherForActivityResult(ScanContract()) { result ->
-        val raw = result.contents ?: return@rememberLauncherForActivityResult // cancelled
-        val fromLink = runCatching { Uri.parse(raw).getQueryParameter("channel") }.getOrNull()
-        val code = ChannelCode.normalize(fromLink ?: raw)
-        if (ChannelCode.isValid(code)) c.join(code) else c.notice = "Not a ThrowFiles QR code"
+    var scanning by rememberSaveable { mutableStateOf(false) }
+    val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) scanning = true else c.notice = "ThrowFiles needs the camera to scan a QR code"
     }
     val channel = c.channel
     var showQr by rememberSaveable { mutableStateOf(false) }
@@ -423,11 +419,8 @@ private fun Screen(vm: MainViewModel) {
                 },
                 actions = {
                     Action(Icons.Filled.QrCodeScanner, "Scan QR code") {
-                        scan.launch(ScanOptions()
-                            .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                            .setPrompt("")
-                            .setBeepEnabled(false)
-                            .setOrientationLocked(false))
+                        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) scanning = true
+                        else askCamera.launch(Manifest.permission.CAMERA)
                     }
                 },
             )
@@ -465,6 +458,11 @@ private fun Screen(vm: MainViewModel) {
             if (channel != null) SendMenu(c, Modifier.align(Alignment.BottomEnd)) { showText = true }
         }
     }
+    if (scanning) QrScanner(
+        accept = { channelFrom(it) != null },
+        onResult = { raw -> scanning = false; channelFrom(raw)?.let(c::join) },
+        onClose = { scanning = false },
+    )
     if (showQr && channel != null) ModalBottomSheet(onDismissRequest = { showQr = false }) {
         val qr = remember(channel) { qrBitmap("$SITE/?channel=$channel") }
         // As wide as the sheet allows, with the same margin on every side.
@@ -499,6 +497,19 @@ private fun Screen(vm: MainViewModel) {
                 .focusRequester(focus),
         )
     }
+}
+
+/**
+ * The channel in a scanned QR code: a link with ?channel=, or the bare code.
+ * Anything else is null, so the scanner skips other apps' QR codes instead of
+ * reading six letters out of some unrelated URL.
+ */
+private fun channelFrom(raw: String): String? {
+    val text = raw.trim()
+    val code = if ("://" in text) runCatching { Uri.parse(text).getQueryParameter("channel") }.getOrNull() ?: return null
+    else text
+    val norm = ChannelCode.normalize(code)
+    return norm.takeIf { ChannelCode.isValid(it) && code.uppercase().filter(Char::isLetterOrDigit) == it }
 }
 
 /** The send button: opens into Photos, Files and Text. */
