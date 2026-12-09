@@ -4,10 +4,27 @@ interface Attachment {
   client: string;
   /** This socket replaced an older one from the same tab (a reconnect). */
   rejoined?: boolean;
+  /**
+   * Transfers this device accepted, newest last. Relayed chunks go only to the
+   * devices that accepted them, so a phone that declined, or never answered,
+   * does not download the file anyway. Kept in the attachment, not in memory,
+   * so it survives hibernation.
+   */
+  accepted?: string[];
 }
 
 /** Client ids are UUIDs from the tab; anything else gets a fresh id. */
 const CLIENT_ID = /^[A-Za-z0-9-]{8,64}$/;
+
+/** Transfer ids are UUIDs; this bounds what a socket's attachment holds. */
+const TRANSFER_ID = /^[A-Za-z0-9-]{1,64}$/;
+
+/**
+ * Accepted transfers remembered per socket. Files are sent one at a time and
+ * accepted right before they go, so a few is plenty, and it keeps the
+ * attachment far under its 2 KB limit.
+ */
+const MAX_ACCEPTED = 16;
 
 interface ChunkHeader {
   type: "file-chunk";
@@ -54,8 +71,8 @@ const MAX_RTC_SIGNAL_CHARS = 32_000;
  * Durable Object that relays one channel's WebSocket traffic.
  *
  * There is one instance per channel code (see worker/index.ts), so
- * `getWebSockets()` already returns exactly this channel's members — no
- * per-chunk filtering or attachment deserialization is needed on the hot path.
+ * `getWebSockets()` already returns exactly this channel's members. A file
+ * chunk goes only to the members that accepted that file (`accepted` above).
  *
  * Uses the WebSocket Hibernation API so the DO sleeps between messages. Channel
  * membership is derived entirely from live sockets; nothing is persisted.
@@ -133,19 +150,21 @@ export class ThrowFilesChannel {
 
       // Binary frame = file chunk. [uint32 header_len][header JSON][chunk].
       // Verify the header's channel matches the socket's before relaying.
+      let id: string;
       try {
         if (message.byteLength < 4) return;
         const headerLen = new DataView(message).getUint32(0, false);
         if (headerLen === 0 || headerLen > message.byteLength - 4) return;
         const header = JSON.parse(
-          new TextDecoder().decode(message.slice(4, 4 + headerLen)),
+          new TextDecoder().decode(new Uint8Array(message, 4, headerLen)),
         ) as ChunkHeader;
-        if (header.channel !== channel) return;
+        if (header.channel !== channel || typeof header.id !== "string") return;
+        id = header.id;
       } catch {
         return;
       }
 
-      this.relayBinary(message, ws);
+      this.relayBinary(message, ws, id);
       return;
     }
 
@@ -220,6 +239,9 @@ export class ThrowFilesChannel {
         );
         break;
       case "file-accept":
+        // Before the broadcast: the sender starts sending chunks once it hears
+        // this, and they must already find this device on the list.
+        this.noteAccepted(ws, String(msg.id ?? ""));
         this.broadcast(
           {
             type: "file-accept",
@@ -343,8 +365,27 @@ export class ThrowFilesChannel {
     }
   }
 
-  private relayBinary(data: ArrayBuffer, exclude: WebSocket): void {
+  /** Remember that `ws` accepted transfer `id`, so its chunks reach it. */
+  private noteAccepted(ws: WebSocket, id: string): void {
+    if (!TRANSFER_ID.test(id)) return;
+    const attachment = ws.deserializeAttachment() as Attachment | null;
+    if (!attachment) return;
+    const accepted = (attachment.accepted ?? []).filter((other) => other !== id);
+    accepted.push(id);
+    ws.serializeAttachment({
+      ...attachment,
+      accepted: accepted.slice(-MAX_ACCEPTED),
+    } satisfies Attachment);
+  }
+
+  /**
+   * Relay a chunk of transfer `id` to the devices that accepted it. Several
+   * can: each gets the file, as when the whole channel says yes.
+   */
+  private relayBinary(data: ArrayBuffer, exclude: WebSocket, id: string): void {
     for (const client of this.peers(exclude)) {
+      const { accepted } = (client.deserializeAttachment() as Attachment | null) ?? {};
+      if (!accepted?.includes(id)) continue;
       try {
         client.send(data);
       } catch {

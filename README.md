@@ -18,8 +18,9 @@ A file takes one of two paths, picked by the **Auto / P2P / Relay** switch:
   STUN (Cloudflare, Google) is used to find a route; there is no TURN, so strict
   NAT (most mobile data) can't connect directly.
 - **Relay**: the sender's browser streams chunks over a **WebSocket** to a
-  **Cloudflare Worker + Durable Object**, which forwards each chunk to the other
-  devices on the channel. This is **not end-to-end encrypted**: it is TLS in
+  **Cloudflare Worker + Durable Object**, which forwards each chunk to the
+  devices that accepted the file; one that declined or never answered gets none
+  of it. This is **not end-to-end encrypted**: it is TLS in
   transit but decrypted at the Worker to be forwarded.
 - **Auto** (the default) uses P2P when the join-time check succeeded and the
   relay otherwise.
