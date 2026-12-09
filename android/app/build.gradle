@@ -11,16 +11,16 @@ def ks = new Properties()
 if (ksFile.exists()) ksFile.withInputStream { ks.load(it) }
 
 android {
-    namespace "site.n3d.tf"
-    compileSdk 37
-    compileSdkMinor 1
+    namespace = "site.n3d.tf"
+    compileSdk = 37
+    compileSdkMinor = 1
     defaultConfig {
-        applicationId "site.n3d.tf"
+        applicationId = "site.n3d.tf"
         // 29: received files go to Downloads through MediaStore, no storage permission.
-        minSdk 29
-        targetSdk 35
-        versionCode 8
-        versionName "3.5"
+        minSdk = 29
+        targetSdk = 36
+        versionCode = 8
+        versionName = "3.5"
     }
     // WebRTC is native code, so one APK per CPU type keeps each small;
     // the universal APK runs everywhere. x86_64 is only for the emulator.
@@ -29,35 +29,35 @@ android {
     def onlyAbi = project.findProperty("abi")
     splits {
         abi {
-            enable true
+            enable = true
             reset()
             if (onlyAbi) include(*onlyAbi.split(","))
             else include "arm64-v8a", "armeabi-v7a", "x86_64"
-            universalApk !onlyAbi
+            universalApk = !onlyAbi
         }
     }
     signingConfigs {
         release {
             if (ksFile.exists()) {
-                storeFile rootProject.file(ks["storeFile"])
-                storePassword ks["storePassword"]
-                keyAlias ks["keyAlias"]
-                keyPassword ks["keyPassword"]
+                storeFile = rootProject.file(ks["storeFile"])
+                storePassword = ks["storePassword"]
+                keyAlias = ks["keyAlias"]
+                keyPassword = ks["keyPassword"]
             }
         }
     }
     buildTypes {
         release {
-            minifyEnabled true
-            shrinkResources true
+            minifyEnabled = true
+            shrinkResources = true
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
-            signingConfig ksFile.exists() ? signingConfigs.release : signingConfigs.debug
+            signingConfig = ksFile.exists() ? signingConfigs.release : signingConfigs.debug
         }
     }
-    buildFeatures { compose true }
+    buildFeatures { compose = true }
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 }
 
