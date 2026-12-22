@@ -62,6 +62,7 @@ private const val PING_MS = 25_000L
 /** Transfers and texts kept on screen. */
 private const val MAX_ITEMS = 50
 private const val LAST_CHANNEL = "last_channel"
+private const val RECENT_CHANNEL = "recent_channel"
 /** Leave a channel after this long with nothing sent or received, so the background service stops. */
 private const val IDLE_LEAVE_MS = 60 * 60 * 1000L
 private const val MAX_RECONNECTS = 10
@@ -202,7 +203,7 @@ class ThrowClient(private val app: Context) {
         channel = code
         onChannelChanged(code)
         touch()
-        prefs.edit().putString(LAST_CHANNEL, code).apply()
+        prefs.edit().putString(LAST_CHANNEL, code).putString(RECENT_CHANNEL, code).apply()
         attempts = 0
         connect()
     }
@@ -224,6 +225,9 @@ class ThrowClient(private val app: Context) {
     fun rejoinLast() = scope.launch {
         if (channel == null) prefs.getString(LAST_CHANNEL, null)?.let { join(it) }
     }
+
+    /** The channel joined most recently, kept after leaving it: what the Quick Settings tile joins. */
+    val recentChannel: String? get() = prefs.getString(RECENT_CHANNEL, null)
 
     fun retry() = scope.launch {
         teardown()

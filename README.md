@@ -129,7 +129,8 @@ Worker with the same protocol as the web client, so phones and browsers share
 channels. It sends and receives files and text, verifies SHA-256, and saves
 received files to Downloads. It accepts files from Android's Share menu, opens
 channel links (`https://tf.n3d.site/?channel=…`), shows the channel QR code and
-scans one (the button at the top right).
+scans one (the button at the top right). A Quick Settings tile leaves the
+channel or rejoins the most recent one.
 
 It connects P2P with the same protocol as the web client (WebRTC, see
 `P2P.kt`) and works like the web's **Auto** mode: direct when the check
