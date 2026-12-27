@@ -1877,29 +1877,28 @@ export const Home = memo(() => {
           </S.Hint>
         )}
 
-        <S.Footer>
-          <S.FooterLinks>
-            <span>© {new Date().getFullYear()} ThrowFiles</span>
-            <S.FooterLink href="/privacy-policy">Privacy</S.FooterLink>
-            <S.FooterLink
-              href="https://github.com/n3d06/throw-files/releases/latest"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Smartphone size={14} aria-hidden="true" />
-              Android app
-            </S.FooterLink>
-            <S.FooterLink
-              href="https://github.com/n3d06/throw-files"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Source on GitHub"
-            >
-              <Github size={14} />
-            </S.FooterLink>
-          </S.FooterLinks>
-        </S.Footer>
       </S.MainContainer>
+
+      <S.Footer>
+        <span>© {new Date().getFullYear()} ThrowFiles</span>
+        <S.FooterLink href="/privacy-policy">Privacy</S.FooterLink>
+        <S.FooterLink
+          href="https://github.com/n3d06/throw-files/releases/latest"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <Smartphone size={14} aria-hidden="true" />
+          Android app
+        </S.FooterLink>
+        <S.FooterLink
+          href="https://github.com/n3d06/throw-files"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Source on GitHub"
+        >
+          <Github size={14} />
+        </S.FooterLink>
+      </S.Footer>
 
       {isDragging && (
         <S.DropOverlay aria-hidden="true">

@@ -84,11 +84,6 @@ const type = {
   `,
 };
 
-export const fadeUp = keyframes`
-  from { opacity: 0; transform: translateY(12px); }
-  to { opacity: 1; transform: translateY(0); }
-`;
-
 const popIn = keyframes`
   from { opacity: 0; transform: scale(0.6); }
   to { opacity: 1; transform: scale(1); }
@@ -98,6 +93,9 @@ const fadeIn = keyframes`
   from { opacity: 0; }
   to { opacity: 1; }
 `;
+
+/** Height of the status bar; what floats at the bottom sits above it. */
+const STATUS_BAR = "calc(28px + env(safe-area-inset-bottom))";
 
 export const HomeComponent = styled.div`
   min-height: 100vh;
@@ -121,7 +119,7 @@ export const MainContainer = styled.div`
   }
 
   @media (min-width: 768px) {
-    padding-bottom: 32px;
+    padding-bottom: 56px;
   }
 `;
 
@@ -564,7 +562,7 @@ export const Hint = styled.p<{ $phoneOnly?: boolean }>`
 export const BottomBar = styled.div`
   position: fixed;
   left: 50%;
-  bottom: calc(16px + env(safe-area-inset-bottom));
+  bottom: calc(12px + ${STATUS_BAR});
   transform: translateX(-50%);
   z-index: 900;
   display: flex;
@@ -610,10 +608,6 @@ export const SendTab = styled.button<{ $active: boolean }>`
   background: ${(p) =>
     p.$active ? "var(--md-surface-container-high)" : "var(--md-surface)"};
   color: var(--md-on-surface);
-
-  & + & {
-    border-left-width: ${(p) => (p.$active ? 1 : 0)}px;
-  }
 
   &:hover {
     background: ${(p) =>
@@ -729,37 +723,47 @@ export const DropOverlay = styled.div`
   pointer-events: none;
 `;
 
-export const Footer = styled.div`
-  margin-top: 24px;
-  text-align: center;
-  animation: ${fadeUp} 0.5s ${spring} 0.6s both;
-`;
-
-export const FooterLinks = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
+/** Win32 status bar along the bottom of the window, split into cells. */
+export const Footer = styled.footer`
   ${type.bodySmall}
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 800;
+  display: flex;
+  height: ${STATUS_BAR};
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--md-surface);
+  border-top: 1px solid var(--md-outline-variant);
   color: var(--md-on-surface-variant);
-  flex-wrap: wrap;
+  white-space: nowrap;
+
+  > * {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 12px;
+  }
+
+  > :first-child {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  > * + * {
+    border-left: 1px solid var(--md-outline-variant);
+  }
 `;
 
-/** Text-button-like footer link with a state layer. */
 export const FooterLink = styled.a`
-  ${touchTarget}
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0 12px;
-  color: var(--md-on-surface-variant);
+  color: inherit;
   text-decoration: none;
-  transition: background-color 0.15s ${easeOut};
 
   &:hover {
-    color: var(--md-primary);
-    text-decoration: underline;
+    background: var(--row-hover);
+    color: var(--md-on-surface);
   }
 `;
 
@@ -776,14 +780,14 @@ export const ModalFooter = styled.div`
 export const SnackbarHost = styled.div`
   position: fixed;
   left: 50%;
-  bottom: calc(96px + env(safe-area-inset-bottom)); /* above the toolbar */
+  bottom: calc(76px + ${STATUS_BAR}); /* above the toolbar */
   transform: translateX(-50%);
   z-index: 9999;
   width: min(560px, calc(100vw - 32px));
   pointer-events: none;
 
   @media (min-width: 768px) {
-    bottom: 24px;
+    bottom: calc(16px + ${STATUS_BAR});
   }
 `;
 
