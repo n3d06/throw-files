@@ -111,14 +111,15 @@ const LogoMark = styled.svg`
   height: 24px;
   flex-shrink: 0;
 
+  /* The favicon: one grey that reads on both themes. */
   .cookie {
-    fill: var(--md-primary);
+    fill: #808080;
     transform-origin: 24px 24px;
     transition: transform 0.5s var(--md-ease-emphasized-decelerate);
   }
 
   .arrow {
-    fill: var(--md-on-primary);
+    fill: #ffffff;
   }
 
   /* The scallops turn under a still arrow. */
@@ -133,14 +134,14 @@ const LogoMark = styled.svg`
   }
 `;
 
-/** "Throw" in the brand colour, as in the Android app. */
+/** "Throw" in the quieter text colour, to go with the grey mark. */
 const LogoText = styled.span`
   font-size: 15px;
   line-height: 20px;
   color: var(--md-on-surface);
 
   span {
-    color: var(--md-primary);
+    color: var(--md-on-surface-variant);
   }
 `;
 
