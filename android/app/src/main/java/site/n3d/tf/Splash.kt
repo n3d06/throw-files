@@ -38,7 +38,7 @@ private fun remainingMs(splash: SplashScreenView): Long {
     return (total - Duration.between(start, Instant.now())).toMillis().coerceIn(0, total.toMillis())
 }
 
-/** The logo pulls back and flies off the way its plane points, as the background fades. */
+/** The logo pulls back and flies off the way its arrow points, as the background fades. */
 @RequiresApi(Build.VERSION_CODES.S)
 private fun throwAway(splash: SplashScreenView) {
     splash.iconView?.animate()

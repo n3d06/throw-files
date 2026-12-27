@@ -2,6 +2,5 @@
 <resources>
     <color name="splash_background">#FFFFFF</color>
     <color name="splash_mark">#0B57D0</color>
-    <color name="splash_arrow">#FFFFFF</color>
     <bool name="splash_light">true</bool>
 </resources>

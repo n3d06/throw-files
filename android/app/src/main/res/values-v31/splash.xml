@@ -3,5 +3,4 @@
 <resources>
     <color name="splash_background">@android:color/system_neutral1_10</color>
     <color name="splash_mark">@android:color/system_accent1_600</color>
-    <color name="splash_arrow">@android:color/system_accent1_0</color>
 </resources>

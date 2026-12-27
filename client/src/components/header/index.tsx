@@ -42,9 +42,7 @@ export const Header = () => {
     <HeaderContainer>
       <LogoLink to="/">
         <LogoMark viewBox="0 0 48 48" aria-hidden="true">
-          <path className="cookie" d={COOKIE_PATH} />
-          {/* Material "send", the same mark as the Android app. */}
-          <path className="arrow" d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z" transform="translate(13.5 12.5)" />
+          <path d={MARK_PATH} />
         </LogoMark>
         <LogoText>
           <span>Throw</span>Files
@@ -92,45 +90,20 @@ const LogoLink = styled(Link)`
   padding-right: 8px;
 `;
 
-/**
- * Material 3 Expressive "Cookie 9-sided", as in the Android app: a circle
- * whose radius rises and falls nine times, with one scallop pointing up.
- */
-const COOKIE_PATH = (() => {
-  const points = Array.from({ length: 144 }, (_, i) => {
-    const t = (i / 144) * 2 * Math.PI;
-    const r = 21.6 + 2.4 * Math.cos(9 * t);
-    const a = t - Math.PI / 2;
-    return `${(24 + r * Math.cos(a)).toFixed(2)} ${(24 + r * Math.sin(a)).toFixed(2)}`;
-  });
-  return `M${points.join("L")}Z`;
-})();
+/** A file with an arrow flying into it: MARK48 in scripts/make-icons.js. */
+const MARK_PATH =
+  "M23.9 3H34A7 7 0 0 1 41 10V38A7 7 0 0 1 34 45H14A7 7 0 0 1 7 38V29.75H21.86L18.56 33.06A2.75 2.75 0 0 0 22.44 36.94L30.44 28.94A2.75 2.75 0 0 0 30.44 25.06L22.44 17.06A2.75 2.75 0 0 0 18.56 20.94L21.86 24.25H7V19.9A7 7 0 0 1 9.05 14.95L18.95 5.05A7 7 0 0 1 23.9 3Z";
 
 const LogoMark = styled.svg`
   width: 24px;
   height: 24px;
   flex-shrink: 0;
+  /* The favicon's grey, which reads on both themes. */
+  fill: #808080;
+  transition: transform 0.3s var(--md-ease-emphasized-decelerate);
 
-  /* The favicon: one grey that reads on both themes. */
-  .cookie {
-    fill: #808080;
-    transform-origin: 24px 24px;
-    transition: transform 0.5s var(--md-ease-emphasized-decelerate);
-  }
-
-  .arrow {
-    fill: #ffffff;
-  }
-
-  /* The scallops turn under a still arrow. */
-  a:hover > & .cookie {
-    transform: rotate(40deg);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .cookie {
-      transition: none;
-    }
+  a:hover > & {
+    transform: translateX(2px);
   }
 `;
 

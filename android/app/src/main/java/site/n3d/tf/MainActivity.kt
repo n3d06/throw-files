@@ -62,8 +62,6 @@ import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.Upload
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
@@ -73,7 +71,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.FloatingActionButtonMenu
 import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.HorizontalFloatingToolbar
@@ -114,14 +111,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.Surface
-import androidx.compose.material3.toShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
@@ -130,7 +126,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.material3.CardDefaults
 import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -269,14 +264,6 @@ private fun buzz(feel: HapticFeedbackType, onClick: () -> Unit): () -> Unit {
     return { haptics.performHapticFeedback(feel); onClick() }
 }
 
-/** Shapes the logo cycles through while it doesn't know the connection state yet. */
-private val BusyShapes = listOf(
-    MaterialShapes.Cookie9Sided,
-    MaterialShapes.Flower,
-    MaterialShapes.Clover4Leaf,
-    MaterialShapes.SoftBurst,
-)
-
 /** Whether the connection or the P2P check is still being worked out. */
 private fun ThrowClient.busy() = channel != null && (
     conn == Conn.Connecting || conn == Conn.Reconnecting ||
@@ -284,29 +271,25 @@ private fun ThrowClient.busy() = channel != null && (
     )
 
 /**
- * The app name with its mark: a send arrow in a cookie shape, "Throw" in the
- * brand colour. While [busy], the cookie keeps morphing into other shapes:
- * the logo is the loading indicator.
+ * The app name with its mark, a file with an arrow flying into it, and "Throw"
+ * in the brand colour. While [busy], a loading indicator takes the mark's place.
  */
 @Composable
 private fun Logo(busy: Boolean) {
     val scheme = MaterialTheme.colorScheme
-    Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-        Crossfade(busy, label = "logo") { morphing ->
-            Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-                // The indicator draws its shape at about 4/5 of its size: 46 dp gives a 36 dp shape.
-                if (morphing) LoadingIndicator(Modifier.requiredSize(46.dp), color = scheme.primary, polygons = BusyShapes)
-                else Box(Modifier.fillMaxSize().clip(MaterialShapes.Cookie9Sided.toShape()).background(scheme.primary))
-            }
+    Crossfade(busy, label = "logo") { loading ->
+        Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+            // The indicator draws its shape at about 4/5 of its size.
+            if (loading) LoadingIndicator(Modifier.size(36.dp), color = scheme.primary)
+            else Icon(
+                painterResource(R.drawable.ic_stat),
+                contentDescription = null,
+                tint = scheme.primary,
+                modifier = Modifier.size(36.dp),
+            )
         }
-        Icon(
-            Icons.AutoMirrored.Filled.Send,
-            contentDescription = null,
-            tint = scheme.onPrimary,
-            modifier = Modifier.size(18.dp),
-        )
     }
-    Spacer(Modifier.width(10.dp))
+    Spacer(Modifier.width(6.dp))
     Text(
         buildAnnotatedString {
             withStyle(SpanStyle(color = scheme.primary)) { append("Throw") }
