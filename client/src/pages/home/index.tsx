@@ -177,6 +177,11 @@ interface ReceiveBuffer {
   hasher?: ChunkHasher;
 }
 
+const SEND_TABS = [
+  { key: "files", label: "Send files" },
+  { key: "text", label: "Send text" },
+] as const;
+
 /** Modal focuses its first control when it opens; typing should start here instead. */
 const focusTextArea = (el: HTMLTextAreaElement | null) => {
   if (el) setTimeout(() => el.focus(), 20);
@@ -281,6 +286,7 @@ export const Home = memo(() => {
   const [toasts, setToasts] = useState<ToastData[]>([]);
   const [showMode, setShowMode] = useState(false);
   const [showText, setShowText] = useState(false);
+  const [sendTab, setSendTab] = useState<"files" | "text">("files");
   const [sendMenuOpen, setSendMenuOpen] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -1349,6 +1355,37 @@ export const Home = memo(() => {
     };
   }, [sendMenuOpen]);
 
+  // The text composer: in the tab on wide screens, in a dialog on phones.
+  const textArea = (
+    <S.TextArea
+      ref={focusTextArea}
+      value={textDraft}
+      onChange={(e) => setTextDraft(e.target.value)}
+      onKeyDown={handleTextKeyDown}
+      placeholder="Text or link"
+      aria-label="Text or link"
+      rows={6}
+      spellCheck="false"
+    />
+  );
+  const textActions = (
+    <>
+      <S.TextHint $over={textDraft.length > MAX_TEXT_CHARS}>
+        {textDraft.length > MAX_TEXT_CHARS
+          ? `${textDraft.length.toLocaleString("en-US")} / ${MAX_TEXT_CHARS.toLocaleString("en-US")} characters`
+          : "Ctrl + Enter to send"}
+      </S.TextHint>
+      <Button
+        variant="primary"
+        onClick={sendText}
+        disabled={textSendProblem(textDraft) !== null}
+      >
+        <Send size={16} />
+        Send
+      </Button>
+    </>
+  );
+
   const unsaved = readyFiles.filter((f) => !f.savedToDisk);
   const empty =
     offers.length + transfers.length + readyFiles.length + sentFiles.length + messages.length === 0;
@@ -1453,32 +1490,11 @@ export const Home = memo(() => {
         width={480}
         footer={
           <S.ModalFooter>
-            <S.TextHint $over={textDraft.length > MAX_TEXT_CHARS}>
-              {textDraft.length > MAX_TEXT_CHARS
-                ? `${textDraft.length.toLocaleString("en-US")} / ${MAX_TEXT_CHARS.toLocaleString("en-US")} characters`
-                : "Ctrl + Enter to send"}
-            </S.TextHint>
-            <Button
-              variant="primary"
-              onClick={sendText}
-              disabled={textSendProblem(textDraft) !== null}
-            >
-              <Send size={16} />
-              Send
-            </Button>
+            {textActions}
           </S.ModalFooter>
         }
       >
-        <S.TextArea
-          ref={focusTextArea}
-          value={textDraft}
-          onChange={(e) => setTextDraft(e.target.value)}
-          onKeyDown={handleTextKeyDown}
-          placeholder="Text or link"
-          aria-label="Text or link"
-          rows={6}
-          spellCheck="false"
-        />
+        {textArea}
       </Modal>
 
       <S.MainContainer id="main-content" role="main" tabIndex={-1}>
@@ -1531,26 +1547,31 @@ export const Home = memo(() => {
 
         {joinedChannel && (
           <S.BottomBar>
-            {/* Wide screens have room for both actions; phones get the send button. */}
-            <S.WideSend>
-              <Button
-                variant="primary"
-                onClick={() => {
-                  if (readyToSend()) openFilePicker();
-                }}
-              >
-                <Paperclip size={18} aria-hidden="true" />
-                Send files
-              </Button>
-              <Button
-                onClick={() => {
-                  if (readyToSend()) setShowText(true);
-                }}
-              >
-                <Type size={18} aria-hidden="true" />
-                Send text
-              </Button>
-            </S.WideSend>
+            {/* Wide screens: tabs, with the panel below. Phones get the send button. */}
+            <S.SendTabs role="tablist" aria-label="What to send">
+              {SEND_TABS.map((tab, i) => (
+                <S.SendTab
+                  key={tab.key}
+                  id={`send-tab-${tab.key}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={sendTab === tab.key}
+                  aria-controls="send-panel"
+                  tabIndex={sendTab === tab.key ? 0 : -1}
+                  $active={sendTab === tab.key}
+                  onClick={() => setSendTab(tab.key)}
+                  onKeyDown={(event) => {
+                    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+                    event.preventDefault();
+                    const next = SEND_TABS[(i + 1) % SEND_TABS.length];
+                    setSendTab(next.key);
+                    document.getElementById(`send-tab-${next.key}`)?.focus();
+                  }}
+                >
+                  {tab.label}
+                </S.SendTab>
+              ))}
+            </S.SendTabs>
             <S.Toolbar role="toolbar" aria-label="Channel">
               <S.IconButton
                 type="button"
@@ -1619,6 +1640,32 @@ export const Home = memo(() => {
               </S.SendFab>
             </S.SendMenu>
           </S.BottomBar>
+        )}
+        {joinedChannel && (
+          <S.SendPanel
+            id="send-panel"
+            role="tabpanel"
+            aria-labelledby={`send-tab-${sendTab}`}
+          >
+            {sendTab === "files" ? (
+              <S.FilesPanel>
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    if (readyToSend()) openFilePicker();
+                  }}
+                >
+                  Choose files…
+                </Button>
+                <S.CardMeta>or drop or paste them anywhere on this page</S.CardMeta>
+              </S.FilesPanel>
+            ) : (
+              <>
+                {textArea}
+                <S.ModalFooter>{textActions}</S.ModalFooter>
+              </>
+            )}
+          </S.SendPanel>
         )}
 
         {/* Announced to screen readers: files wait here for a yes or no. */}
@@ -1821,11 +1868,11 @@ export const Home = memo(() => {
         </S.CardList>
 
         {empty && (
-          <S.Hint>
+          <S.Hint $phoneOnly={Boolean(joinedChannel) && hasPeer}>
             {!joinedChannel
               ? "Type the code from your other device, or start a new channel."
               : hasPeer
-                ? "Drop or paste files anywhere on this page."
+                ? "Press the send button to send files or text."
                 : "Open this channel on another device to start."}
           </S.Hint>
         )}

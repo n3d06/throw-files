@@ -403,6 +403,9 @@ export const StatusDot = styled.i<{ $tone: StatusTone }>`
   background: ${(p) => TONE_COLOR[p.$tone]};
 `;
 
+/** From here up the actions sit under the channel card instead of floating. */
+const wide = "@media (min-width: 768px)";
+
 /** Fields and lists: field colour in a 1px frame. */
 const field = css`
   background: var(--md-surface-container-high);
@@ -543,15 +546,16 @@ export const CircularProgress = styled.div`
   animation: ${spin} 1s linear infinite;
 `;
 
-export const Hint = styled.p`
+export const Hint = styled.p<{ $phoneOnly?: boolean }>`
   ${type.bodyMedium}
   margin: 24px 16px 0;
   text-align: center;
   color: var(--md-on-surface-variant);
-`;
 
-/** From here up the actions sit under the channel card instead of floating. */
-const wide = "@media (min-width: 768px)";
+  ${wide} {
+    ${(p) => p.$phoneOnly && "display: none;"}
+  }
+`;
 
 /**
  * Phones: toolbar left, send button right, floating at the bottom. Wide
@@ -582,13 +586,60 @@ export const BottomBar = styled.div`
   }
 `;
 
-export const WideSend = styled.div`
+/** Win32 tab control, wide screens only. The active tab joins the panel. */
+export const SendTabs = styled.div`
   display: none;
-  gap: 8px;
 
   ${wide} {
     display: flex;
+    align-items: flex-end;
+    align-self: flex-end;
+    padding-left: 2px;
   }
+`;
+
+export const SendTab = styled.button<{ $active: boolean }>`
+  ${type.bodyMedium}
+  position: relative;
+  height: ${(p) => (p.$active ? 32 : 28)}px;
+  margin: ${(p) => (p.$active ? "0 -2px -1px" : "0")};
+  padding: 0 ${(p) => (p.$active ? 18 : 16)}px;
+  z-index: ${(p) => (p.$active ? 1 : 0)};
+  border: 1px solid var(--md-outline-variant);
+  border-bottom: ${(p) => (p.$active ? "none" : "1px solid transparent")};
+  background: ${(p) =>
+    p.$active ? "var(--md-surface-container-high)" : "var(--md-surface)"};
+  color: var(--md-on-surface);
+
+  & + & {
+    border-left-width: ${(p) => (p.$active ? 1 : 0)}px;
+  }
+
+  &:hover {
+    background: ${(p) =>
+      p.$active ? "var(--md-surface-container-high)" : "var(--row-hover)"};
+  }
+`;
+
+export const SendPanel = styled.div`
+  display: none;
+
+  ${wide} {
+    ${field}
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    height: 176px; /* the same for both tabs, so switching moves nothing */
+    padding: 12px;
+  }
+`;
+
+export const FilesPanel = styled.div`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
 `;
 
 export const Toolbar = styled.div`

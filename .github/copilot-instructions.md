@@ -93,7 +93,8 @@ any frame can arrive; there is no `channel-join` handshake message.
   its styled-components. Keep them separate. `snackbar.tsx` and
   `qr-modal.tsx` beside them are the page's own dialogs. The layout follows the
   Android app: status pill, channel card, list of cards, bottom toolbar and send
-  button. From 768px up those actions are a row under the channel card. The transfer mode sits behind the status pill.
+  button. From 768px up the toolbar
+  sits under the channel card and sending is a Send files / Send text tab control. The transfer mode sits behind the status pill.
 - **`App.tsx`** — React Router v5: `/`, `/privacy-policy`, and a catch-all 404.
 
 ## Key Conventions
