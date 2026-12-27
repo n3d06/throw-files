@@ -5,20 +5,19 @@
 // App.less collapses every animation and transition here to ~0ms.
 import styled, { css, keyframes } from "styled-components";
 import { Input } from "../../components";
+import { STATUS_BAR } from "../../components/footer";
 
 /** MD3 emphasized decelerate: things entering the screen. */
 const spring = "var(--md-ease-emphasized-decelerate)";
 /** MD3 standard easing: state changes on things already on screen. */
 const easeOut = "var(--md-ease-standard)";
 
-/** Hot and pressed states of a flat button. */
+/** Hover of a toolbar button. */
 const hot = css`
+  border-radius: 5px;
+
   &:hover:not(:disabled) {
-    background: var(--btn-hover);
-    box-shadow: inset 0 0 0 1px var(--btn-hot);
-  }
-  &:active:not(:disabled) {
-    background: var(--btn-press);
+    background: var(--tool-hover);
   }
 `;
 
@@ -43,22 +42,22 @@ export const touchTarget = css`
 /** Type scale roles used on this page. */
 const type = {
   titleMedium: css`
-    font-size: 14px;
+    font-size: var(--font-ui);
     line-height: 20px;
     font-weight: 400;
   `,
   titleSmall: css`
-    font-size: 14px;
+    font-size: var(--font-ui);
     line-height: 20px;
     font-weight: 400;
   `,
   bodyLarge: css`
-    font-size: 14px;
+    font-size: var(--font-ui);
     line-height: 20px;
     font-weight: 400;
   `,
   bodyMedium: css`
-    font-size: 14px;
+    font-size: var(--font-ui);
     line-height: 20px;
     font-weight: 400;
   `,
@@ -68,7 +67,7 @@ const type = {
     font-weight: 400;
   `,
   labelLarge: css`
-    font-size: 14px;
+    font-size: var(--font-ui);
     line-height: 20px;
     font-weight: 400;
   `,
@@ -93,9 +92,6 @@ const fadeIn = keyframes`
   from { opacity: 0; }
   to { opacity: 1; }
 `;
-
-/** Height of the status bar; what floats at the bottom sits above it. */
-const STATUS_BAR = "calc(28px + env(safe-area-inset-bottom))";
 
 export const HomeComponent = styled.div`
   min-height: 100vh;
@@ -123,7 +119,7 @@ export const MainContainer = styled.div`
   }
 `;
 
-/** Toolbar-style icon button: no frame until hot. A tick swaps in after a copy. */
+/** Toolbar button: flat until hovered. A tick swaps in after a copy. */
 export const IconButton = styled.button<{ $success?: boolean }>`
   ${touchTarget}
   background: transparent;
@@ -150,15 +146,28 @@ export const IconButton = styled.button<{ $success?: boolean }>`
   }
 `;
 
-/** Icon button with a push button's face and frame. */
+/** Icon button with a secondary button's face. */
 export const IconButtonSecondary = styled(IconButton)`
+  border-radius: 2px;
   background: var(--btn-face);
-  box-shadow: inset 0 0 0 1px var(--btn-border);
+
+  &:hover:not(:disabled) {
+    background: var(--btn-hover);
+  }
 `;
 
-/** The row's default action: a 2px blue frame. */
+/** The row's default action. */
 export const FilledIconButton = styled(IconButtonSecondary)`
-  box-shadow: inset 0 0 0 2px var(--btn-hot);
+  background: var(--btn-primary);
+  color: var(--btn-primary-fg);
+
+  &:hover:not(:disabled) {
+    background: var(--btn-primary-hover);
+  }
+
+  &:focus-visible {
+    outline-offset: 2px;
+  }
 `;
 
 /** The channel code edit box. */
@@ -178,12 +187,10 @@ export const StyledInput = styled(Input)`
   }
 `;
 
-/** Win32 progress bar: framed, green. */
+/** A thin blue bar. */
 export const ProgressTrack = styled.div`
-  height: 12px;
-  padding: 1px;
+  height: 4px;
   background: var(--btn-face);
-  box-shadow: inset 0 0 0 1px var(--btn-border);
   overflow: hidden;
   position: relative;
 `;
@@ -193,7 +200,7 @@ export const ProgressFill = styled.div`
      short so the bar never lags behind the real byte count. */
   transition: width 0.2s linear;
   height: 100%;
-  background: #06b025;
+  background: var(--btn-primary);
 `;
 
 // ── Transfer mode ───────────────────────────────────────────────────────────
@@ -204,11 +211,12 @@ export const ModeRow = styled.div`
   gap: 8px;
 `;
 
-/** Push-like radio buttons in one frame. */
+/** Radio options in one frame, the checked one tinted blue. */
 export const SegmentedButton = styled.div`
   display: flex;
   height: 32px;
   border: 1px solid var(--btn-border);
+  border-radius: 2px;
 `;
 
 export const Segment = styled.button<{ $selected: boolean }>`
@@ -221,7 +229,7 @@ export const Segment = styled.button<{ $selected: boolean }>`
   gap: 8px;
   border: none;
   background: ${(p) =>
-    p.$selected ? "var(--btn-press)" : "var(--btn-face)"};
+    p.$selected ? "var(--option-active)" : "transparent"};
   color: var(--md-on-surface);
   transition: background-color 0.15s ${easeOut};
 
@@ -230,7 +238,8 @@ export const Segment = styled.button<{ $selected: boolean }>`
   }
 
   &:hover:not(:disabled) {
-    background: var(--btn-hover);
+    background: ${(p) =>
+      p.$selected ? "var(--option-active)" : "var(--tool-hover)"};
   }
 
   &:disabled {
@@ -314,19 +323,16 @@ export const TextArea = styled.textarea`
   line-height: 24px;
   color: var(--md-on-surface);
   caret-color: var(--md-primary);
-  background: transparent;
+  background: var(--field-bg);
   border: none;
-  box-shadow: inset 0 0 0 1px var(--md-outline);
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px var(--field-border);
   transition: box-shadow 0.15s ${easeOut};
-
-  &:hover:not(:focus):not(:disabled) {
-    box-shadow: inset 0 0 0 1px var(--md-on-surface);
-  }
 
   &:focus,
   &:focus-visible {
     outline: none;
-    box-shadow: inset 0 0 0 1px var(--btn-hot);
+    box-shadow: inset 0 0 0 1px var(--focus-border);
   }
 
   &::placeholder {
@@ -404,7 +410,7 @@ export const StatusDot = styled.i<{ $tone: StatusTone }>`
 /** From here up the actions sit under the channel card instead of floating. */
 const wide = "@media (min-width: 768px)";
 
-/** Fields and lists: field colour in a 1px frame. */
+/** Fields and lists: editor colour in a 1px border. */
 const field = css`
   background: var(--md-surface-container-high);
   color: var(--md-on-surface);
@@ -423,7 +429,6 @@ export const ChannelCard = styled.button`
 
   &:hover {
     background: var(--row-hover);
-    border-color: var(--btn-hot);
   }
 `;
 
@@ -584,34 +589,39 @@ export const BottomBar = styled.div`
   }
 `;
 
-/** Win32 tab control, wide screens only. The active tab joins the panel. */
+/** Editor tabs, wide screens only. The active one has a blue top and joins the panel. */
 export const SendTabs = styled.div`
   display: none;
 
   ${wide} {
     display: flex;
-    align-items: flex-end;
     align-self: flex-end;
-    padding-left: 2px;
+    margin-bottom: -1px;
+    border: 1px solid var(--md-outline-variant);
+    border-bottom: none;
   }
 `;
 
 export const SendTab = styled.button<{ $active: boolean }>`
   ${type.bodyMedium}
-  position: relative;
-  height: ${(p) => (p.$active ? 32 : 28)}px;
-  margin: ${(p) => (p.$active ? "0 -2px -1px" : "0")};
-  padding: 0 ${(p) => (p.$active ? 18 : 16)}px;
-  z-index: ${(p) => (p.$active ? 1 : 0)};
-  border: 1px solid var(--md-outline-variant);
-  border-bottom: ${(p) => (p.$active ? "none" : "1px solid transparent")};
+  height: 35px;
+  padding: 0 16px;
+  border: none;
   background: ${(p) =>
-    p.$active ? "var(--md-surface-container-high)" : "var(--md-surface)"};
-  color: var(--md-on-surface);
+    p.$active ? "var(--md-surface-container-high)" : "transparent"};
+  box-shadow: ${(p) =>
+    p.$active ? "0 -1px 0 var(--btn-primary), inset 0 1px 0 var(--btn-primary)" : "none"};
+  color: ${(p) =>
+    p.$active ? "var(--md-on-surface)" : "var(--md-on-surface-variant)"};
+  z-index: 1; /* over the panel's top border */
+
+  & + & {
+    border-left: 1px solid var(--md-outline-variant);
+  }
 
   &:hover {
-    background: ${(p) =>
-      p.$active ? "var(--md-surface-container-high)" : "var(--row-hover)"};
+    background: var(--md-surface-container-high);
+    color: var(--md-on-surface);
   }
 `;
 
@@ -668,7 +678,8 @@ export const SendMenuItems = styled.div`
   display: flex;
   flex-direction: column;
   width: 160px;
-  padding: 2px;
+  padding: 4px;
+  border-radius: 5px;
   background: var(--md-surface-container-high);
   box-shadow: var(--md-elevation-3);
 `;
@@ -681,6 +692,7 @@ export const SendMenuItem = styled.button`
   height: 44px;
   padding: 0 12px;
   border: none;
+  border-radius: 3px;
   background: transparent;
   color: var(--md-on-surface);
 
@@ -701,9 +713,18 @@ export const SendFab = styled.button<{ $open: boolean }>`
   width: 64px;
   height: 48px;
   border: none;
-  background: ${(p) => (p.$open ? "var(--btn-press)" : "var(--btn-face)")};
-  color: var(--md-on-surface);
-  box-shadow: inset 0 0 0 2px var(--btn-hot);
+  border-radius: 2px;
+  background: ${(p) =>
+    p.$open ? "var(--btn-primary-hover)" : "var(--btn-primary)"};
+  color: var(--btn-primary-fg);
+
+  &:hover {
+    background: var(--btn-primary-hover);
+  }
+
+  &:focus-visible {
+    outline-offset: 2px;
+  }
 `;
 
 /** Covers the page while a file is dragged over it. */
@@ -723,50 +744,6 @@ export const DropOverlay = styled.div`
   pointer-events: none;
 `;
 
-/** Win32 status bar along the bottom of the window, split into cells. */
-export const Footer = styled.footer`
-  ${type.bodySmall}
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 800;
-  display: flex;
-  height: ${STATUS_BAR};
-  padding-bottom: env(safe-area-inset-bottom);
-  background: var(--md-surface);
-  border-top: 1px solid var(--md-outline-variant);
-  color: var(--md-on-surface-variant);
-  white-space: nowrap;
-
-  > * {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0 12px;
-  }
-
-  > :first-child {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-  }
-
-  > * + * {
-    border-left: 1px solid var(--md-outline-variant);
-  }
-`;
-
-export const FooterLink = styled.a`
-  color: inherit;
-  text-decoration: none;
-
-  &:hover {
-    background: var(--row-hover);
-    color: var(--md-on-surface);
-  }
-`;
-
 // Modal Components
 
 export const ModalFooter = styled.div`
@@ -776,7 +753,7 @@ export const ModalFooter = styled.div`
   gap: 8px;
 `;
 
-// MD3 snackbar: inverse surface, 4dp corners, level 3, one at a time.
+// A notification toast, one at a time.
 export const SnackbarHost = styled.div`
   position: fixed;
   left: 50%;
@@ -797,9 +774,10 @@ export const Snackbar = styled.div<{ $visible: boolean; $leaving: boolean }>`
   align-items: center;
   gap: 12px;
   min-height: 48px;
-  padding: 6px 8px 6px 16px;
+  padding: 6px 10px 6px 16px;
   background: var(--md-inverse-surface);
   color: var(--md-inverse-on-surface);
+  border-radius: 4px;
   box-shadow: var(--md-elevation-3);
   opacity: ${(p) => (p.$visible && !p.$leaving ? 1 : 0)};
   transform: ${(p) =>
@@ -858,8 +836,8 @@ export const SnackbarClose = styled.button`
   background: transparent;
   border: none;
   color: inherit;
-  width: 40px;
-  height: 40px;
+  width: 28px;
+  height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;

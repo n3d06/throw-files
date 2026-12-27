@@ -59,7 +59,7 @@ export const Header = () => {
           aria-label={label}
         >
           <ThemeIcon key={theme} aria-hidden="true">
-            {theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}
+            {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
           </ThemeIcon>
         </NavButton>
       </NavActions>
@@ -77,9 +77,9 @@ const HeaderContainer = styled.header`
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 0 0 12px;
+  padding: 0 8px 0 12px;
   height: 48px;
-  background: var(--md-surface-container-high);
+  background: var(--md-surface);
   box-shadow: var(--md-elevation-2);
 `;
 
@@ -157,19 +157,29 @@ const NavActions = styled.nav`
   gap: 4px;
 `;
 
-/** A caption button, like minimise and close. */
+/** A toolbar button. */
 const NavButton = styled.button`
+  position: relative;
+
+  /* 48px touch target around the smaller button. */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -8px;
+  }
+
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
+  width: 32px;
+  height: 32px;
   border: none;
+  border-radius: 5px;
   background: transparent;
   color: var(--md-on-surface);
 
   &:hover {
-    background: var(--md-surface-container-highest);
+    background: var(--tool-hover);
   }
 `;
 

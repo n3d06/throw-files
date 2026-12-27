@@ -1,280 +1,356 @@
-import { ArrowLeft, ShieldCheck } from "lucide-react";
-import { useHistory } from "react-router-dom";
-import { Button, Card, CardBody } from "../../components";
+import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 import styled from "styled-components";
+import { ArrowLeft } from "lucide-react";
+import { Footer } from "../../components";
 
 const LAST_UPDATED = "November 28, 2026";
 
-const PrivacyPolicy = () => {
-  const history = useHistory();
+const SUMMARY: [string, string][] = [
+  ["Files", "Never stored. They go straight to the other device, or pass through our relay in memory."],
+  ["Logs", "None of files, filenames, channel codes or IP addresses."],
+  ["Tracking", "No analytics, cookies, ads or third-party scripts."],
+  ["Your part", "Anyone with the channel code can receive what you send. Share it like a password."],
+];
 
-  return (
-    <PolicyContainer>
-      <Layout>
-        <Card>
-          <CardBody>
-            <Stack>
-              <Button
-                variant="text"
-                onClick={() => history.push("/")}
-                style={{ padding: 0, height: "auto", alignSelf: "flex-start" }}
-              >
-                <ArrowLeft size={16} /> Back to transfer
-              </Button>
+/** Defined up here because SECTIONS renders it as the module loads. */
+const TableScroll = styled.div`
+  margin-top: 16px;
+  overflow-x: auto;
 
-              <PageHeader>
-                <ShieldCheck size={48} color="var(--accent-primary)" />
-                <h1>Privacy policy</h1>
-                <UpdatedAt>Last updated: {LAST_UPDATED}</UpdatedAt>
-              </PageHeader>
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    line-height: 20px;
+  }
 
-              <Divider />
+  th,
+  td {
+    padding: 8px 10px;
+    border: 1px solid var(--md-outline-variant);
+    text-align: left;
+    vertical-align: top;
+  }
 
-              <Section>
-                <h2>How ThrowFiles works</h2>
-                <p>
-                  ThrowFiles moves a file from one browser to another without
-                  ever saving it. There are two ways a file can travel, chosen
-                  by the Auto / P2P / Relay switch:
-                </p>
-                <p>
-                  <strong>Direct (P2P)</strong>: the two browsers connect to
-                  each other over WebRTC and the file goes straight from one to
-                  the other, encrypted end to end (DTLS). It never reaches our
-                  servers; they only pass along the short messages the browsers
-                  need to find each other.
-                </p>
-                <p>
-                  <strong>Relay</strong>: your browser slices the file into
-                  chunks and streams them over a WebSocket to our Cloudflare
-                  Worker, which immediately forwards each chunk to the other
-                  devices connected to the same channel code. Auto mode uses
-                  this when a direct connection isn't possible.
-                </p>
-                <p>
-                  Chunks are held in memory only for as long as it takes to
-                  forward them. Nothing is written to disk, to a database, or to
-                  any object storage — there is no copy of your file to delete
-                  afterwards, and nothing to hand over if someone asks.
-                </p>
-              </Section>
+  th {
+    font-weight: 600;
+  }
 
-              <Section>
-                <h2>What this is not</h2>
-                <p>
-                  We want to be precise, because plenty of tools in this space
-                  are not. Files sent over the <strong>relay</strong> are{" "}
-                  <strong>not end-to-end encrypted</strong>: your file travels
-                  over TLS to our Worker, is decrypted there in order to be
-                  forwarded, and is re-encrypted over TLS on its way to the
-                  recipient. Only direct (P2P) transfers are end-to-end
-                  encrypted, and the page shows which path each file took.
-                </p>
-                <p>
-                  For relayed files, that means our infrastructure is technically
-                  capable of observing the bytes passing through it. We do not
-                  log or inspect them, but you should not take that on trust for
-                  material that genuinely requires secrecy. For anything
-                  sensitive, encrypt the file yourself before sending it — an
-                  encrypted archive with a password shared over a different
-                  channel is enough.
-                </p>
-              </Section>
-
-              <Section>
-                <h2>What we store</h2>
-                <p>
-                  On our servers: nothing. We run no database and keep no logs
-                  of files, filenames, channel codes, or IP addresses.
-                </p>
-                <p>
-                  In your browser: your transfer history lives in memory for the
-                  lifetime of the tab and disappears when you close or reload
-                  it. Your light/dark theme and your Auto / P2P / Relay choice
-                  are saved in <code>localStorage</code> so they stick between
-                  visits. That is all we persist, and it never leaves your
-                  device.
-                </p>
-              </Section>
-
-              <Section>
-                <h2>Third parties</h2>
-                <p>
-                  The site and the relay run on Cloudflare Workers, so
-                  Cloudflare processes your connection as our infrastructure
-                  provider. There are no analytics, no tracking cookies, no
-                  advertising scripts, and no third-party fonts or CDNs. Every
-                  asset the page loads comes from our own domain.
-                </p>
-                <p>
-                  Direct (P2P) connections are the one exception. To find a
-                  route, your browser asks public STUN servers run by
-                  Cloudflare and Google for your public IP address, and it
-                  shares its network addresses with the other devices on your
-                  channel so they can connect. That means those devices, and
-                  those STUN servers, can see your IP address. No file data
-                  goes to the STUN servers. Choose <strong>Relay</strong> if you
-                  don't want to share your IP address with other devices.
-                </p>
-              </Section>
-
-              <Section>
-                <h2>Channel codes</h2>
-                <p>
-                  A channel code is the only thing protecting a transfer. Anyone
-                  who knows the code and is connected at the same time can
-                  receive what you send, so treat it like a password: share it
-                  over a channel you trust, and generate a fresh one when you
-                  are done. Received files are never written to your disk
-                  automatically — you always choose whether to save them.
-                </p>
-              </Section>
-
-              <Section>
-                <h2>Contact</h2>
-                <p>
-                  ThrowFiles is open source, so you can verify all of the above
-                  by reading the code rather than taking our word for it. If
-                  something here does not match what you find, that is a bug and
-                  we want to hear about it — open an issue on{" "}
-                  <PolicyLink
-                    href="https://github.com/n3d06/throw-files"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    GitHub
-                  </PolicyLink>
-                  .
-                </p>
-              </Section>
-
-              <Divider />
-
-              <Colophon>
-                ThrowFiles &copy; {new Date().getFullYear()} · Direct. Private.
-                Nothing stored.
-              </Colophon>
-            </Stack>
-          </CardBody>
-        </Card>
-      </Layout>
-    </PolicyContainer>
-  );
-};
-
-const PolicyContainer = styled.main`
-  min-height: 100vh;
-  min-height: 100dvh;
-  padding-top: 56px;
+  thead {
+    background: var(--md-surface-container-high);
+  }
 `;
 
-const Layout = styled.div`
+const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
+  {
+    id: "how-it-works",
+    title: "How files travel",
+    body: (
+      <>
+        <p>
+          A file moves from one device to another without ever being saved on the
+          way. It takes one of two paths, chosen by the Auto / P2P / Relay
+          switch. Auto uses the relay when a direct connection isn't possible,
+          and the page shows which path is in use.
+        </p>
+        <TableScroll>
+          <table>
+            <thead>
+              <tr>
+                <td />
+                <th scope="col">Direct (P2P)</th>
+                <th scope="col">Relay</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Path</th>
+                <td>Straight between devices over WebRTC</td>
+                <td>In chunks through our Cloudflare Worker</td>
+              </tr>
+              <tr>
+                <th scope="row">Encryption</th>
+                <td>End to end (DTLS)</td>
+                <td>
+                  TLS to and from the Worker, <strong>not end to end</strong>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Our servers</th>
+                <td>Never see the file, only help the devices find each other</td>
+                <td>Hold each chunk in memory just long enough to forward it</td>
+              </tr>
+              <tr>
+                <th scope="row">Your IP address</th>
+                <td>Visible to the other devices on the channel</td>
+                <td>Not shared with them</td>
+              </tr>
+            </tbody>
+          </table>
+        </TableScroll>
+      </>
+    ),
+  },
+  {
+    id: "sensitive-files",
+    title: "Sensitive files",
+    body: (
+      <>
+        <p>
+          Because the relay decrypts data in order to forward it, our
+          infrastructure is technically capable of observing the bytes passing
+          through. We do not log or inspect them, but you should not take that on
+          trust for material that genuinely requires secrecy.
+        </p>
+        <p>
+          For anything sensitive, choose <strong>P2P</strong>, or encrypt the
+          file yourself first. An encrypted archive, with its password shared
+          over a different channel, is enough.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "storage",
+    title: "What is stored",
+    body: (
+      <ul>
+        <li>
+          <strong>On our servers:</strong> nothing. Files are not written to
+          disk, to a database or to object storage, so there is no copy to delete
+          or hand over.
+        </li>
+        <li>
+          <strong>In your browser:</strong> the list of files and messages lasts
+          until you close or reload the tab. Your theme and your Auto / P2P /
+          Relay choice are saved in <code>localStorage</code> and never leave
+          your device.
+        </li>
+        <li>
+          <strong>On your disk:</strong> received files are never saved
+          automatically. You always choose.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: "third-parties",
+    title: "Third parties",
+    body: (
+      <ul>
+        <li>
+          <strong>Cloudflare</strong> hosts the site and the relay, so it
+          processes your connection as our infrastructure provider.
+        </li>
+        <li>
+          <strong>STUN servers</strong> run by Cloudflare and Google tell your
+          browser its public IP address when it sets up a direct connection. They
+          see that address, but no file data. Choose <strong>Relay</strong> if
+          you don't want to share your IP address with other devices.
+        </li>
+        <li>
+          Everything else the page loads, fonts included, comes from our own
+          domain.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: "channel-codes",
+    title: "Channel codes",
+    body: (
+      <p>
+        The channel code is the only thing protecting a transfer. Anyone who
+        knows it and is connected at the same time can receive what you send.
+        Share it over a channel you trust, and start a new one when you are done.
+      </p>
+    ),
+  },
+  {
+    id: "contact",
+    title: "Contact",
+    body: (
+      <p>
+        ThrowFiles is open source, so you can check all of this in the code. If
+        something here does not match what you find, that is a bug: please{" "}
+        <a
+          href="https://github.com/n3d06/throw-files/issues"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          open an issue on GitHub
+        </a>
+        .
+      </p>
+    ),
+  },
+];
+
+const PrivacyPolicy = () => (
+  <>
+    <Page>
+      <Outline aria-label="On this page">
+        {SECTIONS.map(({ id, title }) => (
+          <a key={id} href={`#${id}`}>
+            {title}
+          </a>
+        ))}
+      </Outline>
+
+      <Article>
+        <Back to="/">
+          <ArrowLeft size={16} aria-hidden="true" /> Back to transfer
+        </Back>
+        <h1>Privacy policy</h1>
+        <Updated>Last updated {LAST_UPDATED}</Updated>
+
+        <Summary>
+          {SUMMARY.map(([term, text]) => (
+            <div key={term}>
+              <dt>{term}</dt>
+              <dd>{text}</dd>
+            </div>
+          ))}
+        </Summary>
+
+        {SECTIONS.map(({ id, title, body }) => (
+          <section key={id} id={id}>
+            <h2>{title}</h2>
+            {body}
+          </section>
+        ))}
+      </Article>
+    </Page>
+    <Footer />
+  </>
+);
+
+/** The article, with an outline beside it when there is room. */
+const Page = styled.div`
   display: flex;
   justify-content: center;
-  padding: 40px 20px;
+  gap: 48px;
+  padding: 72px 16px 72px;
+`;
 
-  > * {
-    width: 100%;
-    max-width: 680px;
+const Outline = styled.nav`
+  display: none;
+
+  @media (min-width: 960px) {
+    position: sticky;
+    top: 72px;
+    align-self: flex-start;
+    display: flex;
+    flex-direction: column;
+    width: 176px;
+    border-left: 1px solid var(--md-outline-variant);
   }
 
-  @media (max-width: 480px) {
-    padding: 24px 12px;
+  a {
+    padding: 4px 12px;
+    color: var(--md-on-surface-variant);
+    text-decoration: none;
+  }
+
+  a:hover {
+    background: var(--row-hover);
+    color: var(--md-on-surface);
   }
 `;
 
-const Stack = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-`;
-
-const PageHeader = styled.header`
-  text-align: center;
-  padding: 12px 0;
-
-  svg {
-    margin-bottom: 16px;
-  }
+/** Set like VS Code's Markdown preview. */
+const Article = styled.main`
+  flex: 1;
+  min-width: 0;
+  max-width: 680px;
+  font-size: 14px;
+  line-height: 22px;
 
   h1 {
-    margin: 0 0 8px;
-    font-size: clamp(26px, 6vw, 32px);
-    letter-spacing: -1px;
-    color: var(--title-fg);
+    margin-top: 16px;
+    font-size: 26px;
+    line-height: 34px;
+    font-weight: 600;
   }
-`;
 
-const UpdatedAt = styled.p`
-  margin: 0;
-  font-size: 13px;
-  /* Was --text-muted at 0.6 opacity inside a 0.5-opacity wrapper: roughly 0.3
-     effective, far below any readable contrast ratio. */
-  color: var(--text-tertiary);
-`;
+  section {
+    margin-top: 32px;
+    scroll-margin-top: 64px;
+  }
 
-const Section = styled.section`
   h2 {
-    margin: 0 0 10px;
-    font-size: 12px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.02em;
-    color: var(--text-secondary);
+    margin-bottom: 12px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--md-outline-variant);
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 600;
   }
 
-  p {
-    margin: 0 0 12px;
-    line-height: 1.7;
-    font-size: 15px;
-    color: var(--text-secondary);
+  p + p,
+  li + li {
+    margin-top: 10px;
+  }
 
-    &:last-child {
-      margin-bottom: 0;
-    }
+  ul {
+    padding-left: 20px;
   }
 
   strong {
-    color: var(--text-primary);
+    font-weight: 600;
   }
 
   code {
+    padding: 1px 4px;
+    border-radius: 3px;
+    background: var(--md-surface-container-highest);
     font-family: var(--font-code);
     font-size: 13px;
-    padding: 2px 4px;
-    border-radius: var(--radius-sm);
-    background: var(--bg-tertiary);
   }
 `;
 
-const PolicyLink = styled.a`
-  color: var(--text-link);
+const Back = styled(Link)`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
   text-decoration: none;
 
   &:hover {
     text-decoration: underline;
   }
-  text-underline-offset: 2px;
+`;
 
-  &:focus-visible {
-    outline: 2px solid var(--accent-primary);
-    outline-offset: 2px;
-    border-radius: 0;
+const Updated = styled.p`
+  color: var(--md-on-surface-variant);
+`;
+
+/** The whole policy in four lines. */
+const Summary = styled.dl`
+  margin-top: 20px;
+  background: var(--md-surface-container-high);
+  border: 1px solid var(--md-outline-variant);
+
+  > div {
+    display: flex;
+    gap: 12px;
+    padding: 10px 14px;
   }
-`;
 
-const Divider = styled.hr`
-  height: 1px;
-  border: none;
-  background: var(--border-subtle);
-  margin: 0;
-`;
+  > div + div {
+    border-top: 1px solid var(--md-outline-variant);
+  }
 
-const Colophon = styled.p`
-  text-align: center;
-  font-size: 13px;
-  color: var(--text-tertiary);
-  padding-bottom: 8px;
+  dt {
+    flex: 0 0 72px;
+    font-weight: 600;
+  }
+
+  dd {
+    flex: 1;
+    min-width: 0;
+  }
 `;
 
 export default PrivacyPolicy;

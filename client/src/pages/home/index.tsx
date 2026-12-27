@@ -14,14 +14,12 @@ import {
   Check,
   Copy,
   Download,
-  Github,
   LogOut,
   Paperclip,
   QrCode,
   RefreshCw,
   Send,
   Share2,
-  Smartphone,
   Type,
   Upload,
   Users,
@@ -29,7 +27,7 @@ import {
 } from "lucide-react";
 import { Modal } from "../../components/modal";
 import { socket, type ConnectionState } from "../../utils/throw-socket";
-import { Button } from "../../components";
+import { Button, Footer } from "../../components";
 import ThrowFileUpload, {
   UploadError,
   type SubmitFile,
@@ -1879,26 +1877,7 @@ export const Home = memo(() => {
 
       </S.MainContainer>
 
-      <S.Footer>
-        <span>© {new Date().getFullYear()} ThrowFiles</span>
-        <S.FooterLink href="/privacy-policy">Privacy</S.FooterLink>
-        <S.FooterLink
-          href="https://github.com/n3d06/throw-files/releases/latest"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Smartphone size={14} aria-hidden="true" />
-          Android app
-        </S.FooterLink>
-        <S.FooterLink
-          href="https://github.com/n3d06/throw-files"
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="Source on GitHub"
-        >
-          <Github size={14} />
-        </S.FooterLink>
-      </S.Footer>
+      <Footer />
 
       {isDragging && (
         <S.DropOverlay aria-hidden="true">

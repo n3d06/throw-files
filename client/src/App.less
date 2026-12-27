@@ -1,8 +1,9 @@
-/* Win32 look as on Windows 10/11, light and dark: flat grey dialog face, white
-   (dark: #2b2b2b) fields and lists, 1px borders, square corners, blue hover.
+/* VS Code look: the colours of its Dark Modern and Light Modern themes. The page
+   is the sidebar colour, fields and lists the editor colour, with 1px borders
+   and blue for the default action, focus and the active tab.
    The colour roles keep their --md-* names from the Material theme before it;
-   the older names further down are aliases onto them. Segoe UI where the system
-   has it, else Roboto; Roboto and Roboto Mono are self-hosted via @fontsource. */
+   the older names further down are aliases onto them. The system's UI font, else
+   Roboto; Roboto and Roboto Mono are self-hosted via @fontsource. */
 
 *,
 *::before,
@@ -16,57 +17,57 @@
   color-scheme: dark;
 
   /* ── MD3 colour roles: dark scheme (default) ───────────────────────────── */
-  --md-primary: #60cdff;
-  --md-on-primary: #000000;
-  --md-primary-container: #1f4a66;
+  --md-primary: #4daafc;
+  --md-on-primary: #181818;
+  --md-primary-container: #04395e;
   --md-on-primary-container: #ffffff;
-  --md-secondary: #c5c5c5;
-  --md-on-secondary: #202020;
-  --md-secondary-container: #3a3a3a;
-  --md-on-secondary-container: #ffffff;
-  --md-tertiary: #c5c5c5;
-  --md-on-tertiary: #202020;
-  --md-tertiary-container: #3a3a3a;
-  --md-on-tertiary-container: #f0f0f0;
-  --md-error: #ff99a4;
-  --md-on-error: #3b0a0d;
+  --md-secondary: #9d9d9d;
+  --md-on-secondary: #181818;
+  --md-secondary-container: #313131;
+  --md-on-secondary-container: #cccccc;
+  --md-tertiary: #9d9d9d;
+  --md-on-tertiary: #181818;
+  --md-tertiary-container: #313131;
+  --md-on-tertiary-container: #cccccc;
+  --md-error: #f85149;
+  --md-on-error: #181818;
   --md-error-container: #442726;
   --md-on-error-container: #ffd6d9;
   /* Dialog face, then fields and lists. */
-  --md-surface: #202020;
-  --md-surface-dim: #1a1a1a;
-  --md-surface-bright: #3a3a3a;
-  --md-surface-container-lowest: #191919;
-  --md-surface-container-low: #2b2b2b;
-  --md-surface-container: #202020;
-  --md-surface-container-high: #2b2b2b;
-  --md-surface-container-highest: #3a3a3a;
-  --md-on-surface: #ffffff;
-  --md-on-surface-variant: #c5c5c5;
-  --md-outline: #8a8a8a;
-  --md-outline-variant: #454545;
-  --md-inverse-surface: #f3f3f3;
-  --md-inverse-on-surface: #1a1a1a;
-  --md-inverse-primary: #0067c0;
-  /* Error on the inverse surface (snackbar icons). */
-  --md-inverse-error: #c42b1c;
+  --md-surface: #181818;
+  --md-surface-dim: #141414;
+  --md-surface-bright: #313131;
+  --md-surface-container-lowest: #141414;
+  --md-surface-container-low: #1f1f1f;
+  --md-surface-container: #181818;
+  --md-surface-container-high: #1f1f1f;
+  --md-surface-container-highest: #313131;
+  --md-on-surface: #cccccc;
+  --md-on-surface-variant: #9d9d9d;
+  --md-outline: #868686;
+  --md-outline-variant: #2b2b2b;
+  --md-inverse-surface: #1f1f1f;
+  --md-inverse-on-surface: #cccccc;
+  --md-inverse-primary: #3794ff;
+  /* Error on a notification. */
+  --md-inverse-error: #f85149;
   /* Not MD3 baseline roles: Google green for "connected"/"saved", amber for warnings. */
-  --md-success: #6ccb5f;
+  --md-success: #4cb35e;
   --md-on-success: #0b2b08;
-  --md-warning: #fce100;
+  --md-warning: #cca700;
 
   /* ── Shape scale ───────────────────────────────────────────────────────── */
-  --md-shape-xs: 0;
-  --md-shape-sm: 0;
-  --md-shape-md: 0;
-  --md-shape-lg: 0;
-  --md-shape-xl: 0;
-  --md-shape-full: 0;
+  --md-shape-xs: 2px;
+  --md-shape-sm: 2px;
+  --md-shape-md: 4px;
+  --md-shape-lg: 4px;
+  --md-shape-xl: 6px;
+  --md-shape-full: 4px;
 
   /* ── Elevation: shadow part (tone comes from the surface-container level) ─ */
   --md-elevation-1: none;
   --md-elevation-2: 0 1px 0 var(--md-outline-variant);
-  --md-elevation-3: 0 0 0 1px var(--md-outline), 0 8px 24px rgba(0, 0, 0, 0.3);
+  --md-elevation-3: 0 0 0 1px var(--widget-border), 0 0 16px var(--widget-shadow);
 
   /* ── Motion ────────────────────────────────────────────────────────────── */
   --md-ease-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -74,18 +75,29 @@
   --md-ease-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
 
   /* ── Type ──────────────────────────────────────────────────────────────── */
-  --font-display: "Segoe UI", Roboto, system-ui, -apple-system, "Helvetica Neue",
-    Arial, sans-serif;
+  --font-display: "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui,
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* 13px as in VS Code; phones get 14px, see below. */
+  --font-ui: 13px;
   --font-code: Consolas, "Roboto Mono", "SF Mono", Menlo, "Courier New",
     monospace;
 
   /* ── Buttons ───────────────────────────────────────────────────────────── */
-  --btn-face: #333333;
-  --btn-border: #9b9b9b;
-  --btn-hover: #45494e;
-  --btn-press: #666666;
-  --btn-hot: #60cdff;
-  --row-hover: #343f47;
+  --btn-primary: #0078d4;
+  --btn-primary-hover: #026ec1;
+  --btn-primary-fg: #ffffff;
+  --btn-face: #313131;
+  --btn-border: #454545;
+  --btn-hover: #3c3c3c;
+  --focus-border: #0078d4;
+  /* Toolbar buttons, list rows, a checked option. */
+  --tool-hover: rgba(90, 93, 94, 0.31);
+  --row-hover: #2a2d2e;
+  --option-active: rgba(36, 137, 219, 0.32);
+  --field-bg: #313131;
+  --field-border: #454545;
+  --widget-border: #454545;
+  --widget-shadow: rgba(0, 0, 0, 0.36);
 
   /* ── Legacy aliases onto the MD3 roles ─────────────────────────────────── */
   --w-face: var(--md-secondary-container);
@@ -174,8 +186,8 @@
   --floating-bg: var(--md-inverse-surface);
   --floating-fg: var(--md-inverse-on-surface);
   --floating-shadow: var(--md-elevation-3);
-  --overlay: rgba(0, 0, 0, 0.32);
-  --scrollbar: var(--md-outline-variant);
+  --overlay: rgba(0, 0, 0, 0.5);
+  --scrollbar: var(--md-outline);
 }
 
 /* ── MD3 colour roles: light scheme ──────────────────────────────────────── */
@@ -194,48 +206,62 @@
 .light-scheme() {
   color-scheme: light;
 
-  --md-primary: #0067c0;
+  --md-primary: #005fb8;
   --md-on-primary: #ffffff;
-  --md-primary-container: #cce4f7;
+  --md-primary-container: #d6ebff;
   --md-on-primary-container: #000000;
-  --md-secondary: #5d5d5d;
+  --md-secondary: #616161;
   --md-on-secondary: #ffffff;
-  --md-secondary-container: #e1e1e1;
-  --md-on-secondary-container: #000000;
-  --md-tertiary: #5d5d5d;
+  --md-secondary-container: #e5e5e5;
+  --md-on-secondary-container: #3b3b3b;
+  --md-tertiary: #616161;
   --md-on-tertiary: #ffffff;
-  --md-tertiary-container: #e1e1e1;
-  --md-on-tertiary-container: #1a1a1a;
-  --md-error: #c42b1c;
+  --md-tertiary-container: #e5e5e5;
+  --md-on-tertiary-container: #3b3b3b;
+  --md-error: #c72e0f;
   --md-on-error: #ffffff;
   --md-error-container: #fde7e9;
   --md-on-error-container: #6e1007;
-  --md-surface: #f0f0f0;
-  --md-surface-dim: #e1e1e1;
+  --md-surface: #f8f8f8;
+  --md-surface-dim: #ececec;
   --md-surface-bright: #ffffff;
   --md-surface-container-lowest: #ffffff;
   --md-surface-container-low: #ffffff;
-  --md-surface-container: #f0f0f0;
+  --md-surface-container: #f8f8f8;
   --md-surface-container-high: #ffffff;
-  --md-surface-container-highest: #e1e1e1;
-  --md-on-surface: #000000;
-  --md-on-surface-variant: #4d4d4d;
-  --md-outline: #7a7a7a;
-  --md-outline-variant: #d0d0d0;
-  --md-inverse-surface: #2b2b2b;
-  --md-inverse-on-surface: #f3f3f3;
-  --md-inverse-primary: #60cdff;
-  --md-inverse-error: #ff99a4;
-  --md-success: #107c10;
+  --md-surface-container-highest: #ececec;
+  --md-on-surface: #3b3b3b;
+  --md-on-surface-variant: #616161;
+  --md-outline: #767676;
+  --md-outline-variant: #e5e5e5;
+  --md-inverse-surface: #ffffff;
+  --md-inverse-on-surface: #3b3b3b;
+  --md-inverse-primary: #005fb8;
+  --md-inverse-error: #c72e0f;
+  --md-success: #2b7d35;
   --md-on-success: #ffffff;
-  --md-warning: #806000;
+  --md-warning: #895503;
 
-  --btn-face: #e1e1e1;
-  --btn-border: #adadad;
-  --btn-hover: #e5f1fb;
-  --btn-press: #cce4f7;
-  --btn-hot: #0078d7;
-  --row-hover: #e5f3ff;
+  --btn-primary: #005fb8;
+  --btn-primary-hover: #0258a8;
+  --btn-primary-fg: #ffffff;
+  --btn-face: #e5e5e5;
+  --btn-border: #cecece;
+  --btn-hover: #d6d6d6;
+  --focus-border: #005fb8;
+  --tool-hover: rgba(184, 184, 184, 0.31);
+  --row-hover: #f2f2f2;
+  --option-active: #bed6ed;
+  --field-bg: #ffffff;
+  --field-border: #cecece;
+  --widget-border: #cecece;
+  --widget-shadow: rgba(0, 0, 0, 0.16);
+}
+
+@media (max-width: 767px) {
+  :root {
+    --font-ui: 14px;
+  }
 }
 
 html,
@@ -245,7 +271,7 @@ body {
 
 body {
   font-family: var(--font-display);
-  font-size: 14px;
+  font-size: var(--font-ui);
   line-height: 20px;
   background: var(--md-surface);
   color: var(--md-on-surface);
@@ -266,10 +292,9 @@ a {
   color: var(--text-link);
 }
 
-/* Win32 focus is a dotted rectangle. */
 :focus-visible {
-  outline: 1px dotted var(--md-on-surface);
-  outline-offset: -4px;
+  outline: 1px solid var(--focus-border);
+  outline-offset: -1px;
 }
 
 * {

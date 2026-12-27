@@ -169,11 +169,10 @@ const Overlay = styled.div<{ $closing: boolean }>`
   align-items: center;
   justify-content: center;
   padding: 24px;
-  /* MD3 scrim: 32% black. */
   background: var(--overlay);
 `;
 
-/** A Win32 dialog: title bar, field-coloured body, grey button strip. */
+/** A floating widget: title row, body, button row. */
 const Box = styled.div<{ $closing: boolean }>`
   animation: ${(p) =>
     p.$closing
@@ -196,7 +195,7 @@ const Header = styled.div`
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 0 0 0 12px;
+  padding: 6px 6px 0 16px;
   flex-shrink: 0;
 `;
 
@@ -210,11 +209,12 @@ const Title = styled.h2`
   gap: 12px;
 `;
 
-/** The title bar's close button: red when hot. */
+/** A toolbar button. */
 const CloseBtn = styled.button`
   flex-shrink: 0;
-  width: 46px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
   border: none;
   background: transparent;
   color: var(--md-on-surface);
@@ -223,18 +223,18 @@ const CloseBtn = styled.button`
   justify-content: center;
 
   &:hover {
-    background: #e81123;
-    color: #ffffff;
+    background: var(--tool-hover);
   }
 
   @media (pointer: coarse) {
-    height: 44px;
+    width: 40px;
+    height: 40px;
   }
 `;
 
 const Body = styled.div`
   padding: 12px 16px 16px;
-  font-size: 14px;
+  font-size: var(--font-ui);
   line-height: 20px;
   color: var(--md-on-surface);
   overflow-y: auto;
@@ -242,8 +242,7 @@ const Body = styled.div`
 `;
 
 const Footer = styled.div`
-  padding: 12px 16px;
-  background: var(--md-surface);
+  padding: 0 16px 16px;
   display: flex;
   justify-content: flex-end;
   gap: 8px;

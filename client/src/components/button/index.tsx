@@ -74,7 +74,7 @@ const IconWrapper = styled.span`
 type Size = "small" | "middle" | "large";
 type Variant = ButtonProps["variant"];
 
-// Win32 push buttons: flat grey face, 1px border, blue when hot.
+// VS Code buttons: blue for the default action, grey for the rest.
 const sizeStyles: Record<Size, ReturnType<typeof css>> = {
   small: css`
     padding: 0 12px;
@@ -91,9 +91,13 @@ const sizeStyles: Record<Size, ReturnType<typeof css>> = {
 };
 
 const variantStyles: Record<NonNullable<Variant>, ReturnType<typeof css>> = {
-  /* The default button: a 2px blue frame. */
   primary: css`
-    box-shadow: inset 0 0 0 2px var(--btn-hot);
+    background: var(--btn-primary);
+    color: var(--btn-primary-fg);
+
+    &:hover:not(:disabled) {
+      background: var(--btn-primary-hover);
+    }
   `,
   secondary: css``,
   danger: css`
@@ -105,7 +109,10 @@ const variantStyles: Record<NonNullable<Variant>, ReturnType<typeof css>> = {
   tertiary: css``,
   text: css`
     background: transparent;
-    box-shadow: none;
+
+    &:hover:not(:disabled) {
+      background: var(--tool-hover);
+    }
   `,
 };
 
@@ -123,11 +130,15 @@ const Btn = styled.button<{
   cursor: default;
   white-space: nowrap;
   border: none;
-  font-size: 14px;
+  border-radius: 2px;
+  font-size: var(--font-ui);
   line-height: 20px;
   background: var(--btn-face);
   color: var(--md-on-surface);
-  box-shadow: inset 0 0 0 1px var(--btn-border);
+
+  &:hover:not(:disabled) {
+    background: var(--btn-hover);
+  }
 
   ${(p) => sizeStyles[p.$size]}
   ${(p) => variantStyles[p.$variant]}
@@ -145,20 +156,12 @@ const Btn = styled.button<{
     }
   }
 
-  &:hover:not(:disabled) {
-    background: var(--btn-hover);
-    box-shadow: inset 0 0 0 1px var(--btn-hot);
-  }
-
-  &:active:not(:disabled) {
-    background: var(--btn-press);
-    box-shadow: inset 0 0 0 1px var(--btn-hot);
+  &:focus-visible {
+    outline-offset: 2px;
   }
 
   &:disabled {
-    color: color-mix(in srgb, var(--md-on-surface) 40%, transparent);
-    background: var(--md-surface-container);
-    box-shadow: inset 0 0 0 1px var(--md-outline-variant);
+    opacity: 0.4;
   }
 
   ${(p) =>

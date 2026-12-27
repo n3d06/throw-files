@@ -10,6 +10,8 @@ const repo = process.argv[2];
 const web = path.join(repo, "client/public");
 const res = path.join(repo, "android/app/src/main/res");
 const BLUE = "#0b57d0";
+// Browser tab icon: a mid grey with 3:1 or more on light and dark tab strips.
+const GREY = "#808080";
 
 /** Cookie outline centred at (c, c): radius r ± a, nine scallops, one pointing up. */
 function cookie(c, r, a, steps = 144) {
@@ -29,13 +31,13 @@ const COOKIE48 = cookie(24, 21.6, 2.4);
 const ARROW48 = "M15.51 33.5L36.5 24.5 15.51 15.5 15.5 22.5l15 2-15 2z";
 
 /** The logo in a square of `size` units, the 48-unit mark scaled to `scale` of it. */
-function logoSvg(size, { scale = 1, bg = null, arrowOnly = false, arrowFill = "#fff" } = {}) {
+function logoSvg(size, { scale = 1, bg = null, arrowOnly = false, arrowFill = "#fff", fill = BLUE } = {}) {
   const s = (size / 48) * scale;
   const off = (size - 48 * s) / 2;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">` +
     (bg ? `<rect width="${size}" height="${size}" fill="${bg}"/>` : "") +
     `<g transform="translate(${off} ${off}) scale(${s})">` +
-    (arrowOnly ? "" : `<path d="${COOKIE48}" fill="${BLUE}"/>`) +
+    (arrowOnly ? "" : `<path d="${COOKIE48}" fill="${fill}"/>`) +
     `<path d="${ARROW48}" fill="${arrowFill}"/></g></svg>`;
 }
 
@@ -46,14 +48,14 @@ function png(svg, width, out) {
 }
 
 // ── Web ────────────────────────────────────────────────────────────────────
-fs.writeFileSync(path.join(web, "favicon.svg"), logoSvg(48) + "\n");
+fs.writeFileSync(path.join(web, "favicon.svg"), logoSvg(48, { fill: GREY }) + "\n");
 // Safari pinned tab: one colour; the arrow is a hole in the cookie.
 fs.writeFileSync(path.join(web, "safari-pinned-tab.svg"),
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path fill-rule="evenodd" d="${COOKIE48}${ARROW48}"/></svg>\n`);
 
-const ico = [16, 32, 48].map((n) => png(logoSvg(n), n, path.join(require("os").tmpdir(), `tf-${n}.png`)));
-png(logoSvg(16), 16, path.join(web, "favicon-16x16.png"));
-png(logoSvg(32), 32, path.join(web, "favicon-32x32.png"));
+const ico = [16, 32, 48].map((n) => png(logoSvg(n, { fill: GREY }), n, path.join(require("os").tmpdir(), `tf-${n}.png`)));
+png(logoSvg(16, { fill: GREY }), 16, path.join(web, "favicon-16x16.png"));
+png(logoSvg(32, { fill: GREY }), 32, path.join(web, "favicon-32x32.png"));
 // Transparent "any" icons for the manifest.
 png(logoSvg(512), 192, path.join(web, "logo192.png"));
 png(logoSvg(512), 512, path.join(web, "logo512.png"));

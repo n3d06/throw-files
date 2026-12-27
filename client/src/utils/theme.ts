@@ -11,8 +11,8 @@ export const THEME_STORAGE_KEY = "throwmyfile-theme";
 
 /** Browser chrome colour per theme; matches the title bar. */
 const THEME_COLOR: Record<Theme, string> = {
-  dark: "#2b2b2b",
-  light: "#ffffff",
+  dark: "#181818",
+  light: "#f8f8f8",
 };
 
 const darkQuery = () => window.matchMedia("(prefers-color-scheme: dark)");

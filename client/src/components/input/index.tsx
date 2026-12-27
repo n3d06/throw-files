@@ -8,13 +8,13 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 
 export const Input = (props: InputProps) => <StyledInput {...props} />;
 
-/** Win32 edit box: 1px frame, blue when focused. */
+/** Input box: 1px border, blue when focused. */
 const StyledInput = styled.input`
   width: 100%;
   box-sizing: border-box;
-  background: var(--md-surface-container-high);
+  background: var(--field-bg);
   border: none;
-  box-shadow: inset 0 0 0 1px var(--md-outline);
+  box-shadow: inset 0 0 0 1px var(--field-border);
   color: var(--md-on-surface);
   caret-color: var(--md-primary);
   border-radius: var(--md-shape-xs);
@@ -28,13 +28,9 @@ const StyledInput = styled.input`
     color: var(--md-on-surface-variant);
   }
 
-  &:hover:not(:focus) {
-    box-shadow: inset 0 0 0 1px var(--md-on-surface);
-  }
-
   &:focus,
   &:focus-visible {
     outline: none;
-    box-shadow: inset 0 0 0 1px var(--btn-hot);
+    box-shadow: inset 0 0 0 1px var(--focus-border);
   }
 `;
