@@ -100,7 +100,11 @@ export const HomeComponent = styled.div`
   z-index: 2;
 `;
 
-export const MainContainer = styled.div`
+/** From here up there is a sidebar, and the actions stop floating. */
+const wide = "@media (min-width: 768px)";
+const SIDEBAR_WIDTH = "260px";
+
+export const MainContainer = styled.div<{ $joined: boolean }>`
   max-width: 640px;
   margin: 0 auto;
   /* Room at the bottom so the toolbar and send button never cover the last item. */
@@ -114,8 +118,86 @@ export const MainContainer = styled.div`
     padding: 72px 24px 112px;
   }
 
-  @media (min-width: 768px) {
-    padding-bottom: 56px;
+  ${wide} {
+    ${(p) =>
+      p.$joined
+        ? css`
+            max-width: none;
+            margin-left: ${SIDEBAR_WIDTH};
+            padding-top: 64px;
+            padding-bottom: 56px;
+          `
+        : css`
+            max-width: 528px;
+            padding-top: 26vh;
+            padding-bottom: 56px;
+          `}
+  }
+`;
+
+/** Beside the sidebar on wide screens; phones just stack it below the card. */
+export const Content = styled.div`
+  ${wide} {
+    max-width: 800px;
+    margin: 0 auto;
+  }
+`;
+
+/** The channel: full height on the left, or only its card on phones. */
+export const Sidebar = styled.aside`
+  ${wide} {
+    position: fixed;
+    top: 49px;
+    left: 0;
+    bottom: ${STATUS_BAR};
+    width: ${SIDEBAR_WIDTH};
+    padding: 16px;
+    overflow-y: auto;
+    border-right: 1px solid var(--md-outline-variant);
+  }
+`;
+
+export const SidebarExtras = styled.div`
+  display: none;
+
+  ${wide} {
+    display: flex;
+    flex-direction: column;
+    margin-top: 12px;
+  }
+`;
+
+export const SidebarLink = styled.p`
+  ${type.bodySmall}
+  margin: 8px 0 12px;
+  color: var(--md-on-surface-variant);
+  text-align: center;
+  overflow-wrap: anywhere;
+  user-select: all;
+`;
+
+/** A labelled toolbar button, one per line. */
+export const SidebarButton = styled.button`
+  ${type.bodyMedium}
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 8px;
+  border: none;
+  background: transparent;
+  color: var(--md-on-surface);
+  text-align: left;
+  ${hot}
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+
+  svg {
+    width: 16px;
+    height: 16px;
   }
 `;
 
@@ -313,7 +395,7 @@ export const ImageViewerMeta = styled.figcaption`
 export const TextArea = styled.textarea`
   width: 100%;
   flex: 1;
-  min-height: 96px;
+  min-height: 80px;
   max-height: 240px;
   /* Fixed size: the panel sets the height and long text scrolls inside. */
   resize: none;
@@ -406,9 +488,6 @@ export const StatusDot = styled.i<{ $tone: StatusTone }>`
   border-radius: 50%;
   background: ${(p) => TONE_COLOR[p.$tone]};
 `;
-
-/** From here up the actions sit under the channel card instead of floating. */
-const wide = "@media (min-width: 768px)";
 
 /** Fields and lists: editor colour in a 1px border. */
 const field = css`
@@ -562,7 +641,7 @@ export const Hint = styled.p<{ $phoneOnly?: boolean }>`
 
 /**
  * Phones: toolbar left, send button right, floating at the bottom. Wide
- * screens: a plain row under the channel card, sending first.
+ * screens: just the tabs, on top of the send panel.
  */
 export const BottomBar = styled.div`
   position: fixed;
@@ -583,9 +662,7 @@ export const BottomBar = styled.div`
   ${wide} {
     position: static;
     transform: none;
-    align-items: center;
     width: 100%;
-    margin-top: 12px;
   }
 `;
 
@@ -634,7 +711,7 @@ export const SendPanel = styled.div`
     flex-direction: column;
     justify-content: center;
     gap: 8px;
-    height: 176px; /* the same for both tabs, so switching moves nothing */
+    height: 160px; /* the same for both tabs, so switching moves nothing */
     padding: 12px;
   }
 `;
@@ -655,11 +732,7 @@ export const Toolbar = styled.div`
   padding: 0 8px;
 
   ${wide} {
-    gap: 4px;
-    height: 32px;
-    padding: 0;
-    border: none;
-    background: transparent;
+    display: none; /* the sidebar has these */
   }
 `;
 
@@ -763,8 +836,13 @@ export const SnackbarHost = styled.div`
   width: min(560px, calc(100vw - 32px));
   pointer-events: none;
 
-  @media (min-width: 768px) {
+  /* Bottom right, clear of the list. */
+  ${wide} {
+    left: auto;
+    right: 16px;
     bottom: calc(16px + ${STATUS_BAR});
+    transform: none;
+    width: 400px;
   }
 `;
 
