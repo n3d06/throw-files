@@ -63,8 +63,17 @@ const Bar = styled.footer`
     text-decoration: none;
   }
 
+  /* The favicon's grey: 3:1 or more on both themes. */
+  > a svg {
+    color: #808080;
+  }
+
   > a:hover {
     background: var(--tool-hover);
     color: var(--md-on-surface);
+  }
+
+  > a:hover svg {
+    color: inherit;
   }
 `;
