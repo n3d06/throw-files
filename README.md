@@ -7,6 +7,10 @@ ThrowFiles moves files between browsers without ever storing them. Open the
 site on two devices, put the same channel code into both (or scan the QR code),
 and send.
 
+![A channel on a computer: code and QR code on the left, sending and the list on the right](docs/desktop.png)
+
+<img src="docs/phone.png" width="280" alt="The same channel on a phone">
+
 ## How it works
 
 A file takes one of two paths, picked by the **Auto / P2P / Relay** switch (press the status next to the logo):
@@ -30,7 +34,7 @@ A file takes one of two paths, picked by the **Auto / P2P / Relay** switch (pres
 ## Features
 
 - **Nothing stored**: no database, no file retention, no accounts.
-- **Multiple files**: sent as one batch. The receiver answers once ("Receive 6 files?") and each file arrives on its own.
+- **Multiple files**: sent as one batch. The receiver accepts or declines them once, and each file arrives on its own.
 - **Text snippets**: send text, links or code (up to 50,000 characters) to the
   other devices; each arrives with a Copy button. Kept in the tab only.
 - **Explicit saves**: received files stay in the tab until you press Save.

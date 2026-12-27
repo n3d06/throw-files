@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import styled from "styled-components";
 import { ArrowLeft } from "lucide-react";
 import { Footer } from "../../components";
+import { usePageMeta } from "../../utils/page-meta";
 
 const LAST_UPDATED = "November 28, 2026";
 
@@ -187,44 +188,48 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
   },
 ];
 
-const PrivacyPolicy = () => (
-  <>
-    <Page>
-      <Outline aria-label="On this page">
-        {SECTIONS.map(({ id, title }) => (
-          <a key={id} href={`#${id}`}>
-            {title}
-          </a>
-        ))}
-      </Outline>
+const PrivacyPolicy = () => {
+  usePageMeta("Privacy policy · ThrowFiles", "/privacy-policy");
 
-      <Article>
-        <Back to="/">
-          <ArrowLeft size={16} aria-hidden="true" /> Back to transfer
-        </Back>
-        <h1>Privacy policy</h1>
-        <Updated>Last updated {LAST_UPDATED}</Updated>
-
-        <Summary>
-          {SUMMARY.map(([term, text]) => (
-            <div key={term}>
-              <dt>{term}</dt>
-              <dd>{text}</dd>
-            </div>
+  return (
+    <>
+      <Page>
+        <Outline aria-label="On this page">
+          {SECTIONS.map(({ id, title }) => (
+            <a key={id} href={`#${id}`}>
+              {title}
+            </a>
           ))}
-        </Summary>
+        </Outline>
 
-        {SECTIONS.map(({ id, title, body }) => (
-          <section key={id} id={id}>
-            <h2>{title}</h2>
-            {body}
-          </section>
-        ))}
-      </Article>
-    </Page>
-    <Footer />
-  </>
-);
+        <Article>
+          <Back to="/">
+            <ArrowLeft size={16} aria-hidden="true" /> Back to transfer
+          </Back>
+          <h1>Privacy policy</h1>
+          <Updated>Last updated {LAST_UPDATED}</Updated>
+
+          <Summary>
+            {SUMMARY.map(([term, text]) => (
+              <div key={term}>
+                <dt>{term}</dt>
+                <dd>{text}</dd>
+              </div>
+            ))}
+          </Summary>
+
+          {SECTIONS.map(({ id, title, body }) => (
+            <section key={id} id={id}>
+              <h2>{title}</h2>
+              {body}
+            </section>
+          ))}
+        </Article>
+      </Page>
+      <Footer />
+    </>
+  );
+};
 
 /** The article, with an outline beside it when there is room. */
 const Page = styled.div`

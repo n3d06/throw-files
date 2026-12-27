@@ -129,7 +129,7 @@ export const MainContainer = styled.div<{ $joined: boolean }>`
           `
         : css`
             max-width: 528px;
-            padding-top: 26vh;
+            padding-top: 22vh;
             padding-bottom: 56px;
           `}
   }
@@ -532,6 +532,42 @@ export const DeviceCount = styled.span`
   display: flex;
   align-items: center;
   gap: 4px;
+`;
+
+/** What this is, for someone who has never seen it. */
+export const Intro = styled.div`
+  margin: 16px 0 24px;
+  text-align: center;
+
+  h1 {
+    font-size: 22px;
+    line-height: 30px;
+    font-weight: 600;
+    text-wrap: balance;
+  }
+
+  p {
+    ${type.bodyMedium}
+    margin-top: 4px;
+    color: var(--md-on-surface-variant);
+  }
+
+  ${wide} {
+    h1 {
+      font-size: 26px;
+      line-height: 34px;
+    }
+  }
+`;
+
+/** For screen readers only. */
+export const VisuallyHidden = styled.span`
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 `;
 
 export const JoinCard = styled.div`

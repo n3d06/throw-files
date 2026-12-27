@@ -29,6 +29,7 @@ import {
 import { Modal } from "../../components/modal";
 import { socket, type ConnectionState } from "../../utils/throw-socket";
 import { Button, Footer } from "../../components";
+import { usePageMeta } from "../../utils/page-meta";
 import ThrowFileUpload, {
   UploadError,
   type SubmitFile,
@@ -791,7 +792,7 @@ export const Home = memo(() => {
     const onPeerJoined = () => {
       vibrate();
       setPeerJoinCount((n) => n + 1);
-      addToast("Peer joined", "Someone else is on this channel.", "info");
+      addToast("Device connected", "Another device joined this channel.", "info");
     };
 
     const onConnections = (count: unknown) => {
@@ -1317,6 +1318,8 @@ export const Home = memo(() => {
   const hasPeer = connectedUsers > 1;
 
   // The header sits outside this page; the status pill goes into its slot.
+  usePageMeta("ThrowFiles: send files between devices", "/");
+
   const [statusSlot, setStatusSlot] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => setStatusSlot(document.getElementById(STATUS_SLOT_ID)), []);
 
@@ -1609,11 +1612,11 @@ export const Home = memo(() => {
       >
         {joinedChannel ? (
           <S.Sidebar>
+            <S.VisuallyHidden as="h1">Channel {joinedChannel}</S.VisuallyHidden>
             <S.ChannelCard
               type="button"
               onClick={copyCode}
               title="Copy code"
-              aria-label={`Channel ${joinedChannel}, copy code`}
             >
               <S.ChannelCode key={joinedChannel}>{joinedChannel}</S.ChannelCode>
               {copied && (
@@ -1625,6 +1628,7 @@ export const Home = memo(() => {
                 <S.DeviceCount title="Devices on this channel">
                   <Users size={20} aria-hidden="true" />
                   {connectedUsers}
+                  <S.VisuallyHidden> devices</S.VisuallyHidden>
                 </S.DeviceCount>
               )}
             </S.ChannelCard>
@@ -1648,30 +1652,36 @@ export const Home = memo(() => {
             </S.SidebarExtras>
           </S.Sidebar>
         ) : (
-          <S.JoinCard>
-            <S.StyledInput
-              id="channel-code-input"
-              onChange={handleCodeChange}
-              onKeyDown={handleCodeKeyDown}
-              placeholder="Channel code"
-              aria-label="Channel code"
-              value={code}
-              maxLength={CHANNEL_CODE_LENGTH}
-              autoComplete="off"
-              autoCapitalize="characters"
-              autoCorrect="off"
-              spellCheck="false"
-              enterKeyHint="go"
-            />
-            <Button
-              variant="primary"
-              onClick={() => joinChannel(code)}
-              disabled={!isValidChannelCode(code)}
-            >
-              Join
-            </Button>
-            <Button onClick={handleGenerate}>New channel</Button>
-          </S.JoinCard>
+          <>
+            <S.Intro>
+              <h1>Send files straight to another device</h1>
+              <p>No account. Nothing stored.</p>
+            </S.Intro>
+            <S.JoinCard>
+              <S.StyledInput
+                id="channel-code-input"
+                onChange={handleCodeChange}
+                onKeyDown={handleCodeKeyDown}
+                placeholder="Channel code"
+                aria-label="Channel code"
+                value={code}
+                maxLength={CHANNEL_CODE_LENGTH}
+                autoComplete="off"
+                autoCapitalize="characters"
+                autoCorrect="off"
+                spellCheck="false"
+                enterKeyHint="go"
+              />
+              <Button
+                variant="primary"
+                onClick={() => joinChannel(code)}
+                disabled={!isValidChannelCode(code)}
+              >
+                Join
+              </Button>
+              <Button onClick={handleGenerate}>New channel</Button>
+            </S.JoinCard>
+          </>
         )}
 
         <S.Content>
@@ -1851,7 +1861,7 @@ export const Home = memo(() => {
                 transfer.waiting
                   ? formatFileSize(transfer.size)
                   : `${formatFileSize(transfer.bytes)} / ${formatFileSize(transfer.size)}`,
-                transfer.waiting && "Waiting for accept",
+                transfer.waiting && "Waiting for the other device to accept",
                 transfer.path && (transfer.path === "p2p" ? "P2P" : "Relay"),
                 transfer.rate &&
                   transfer.bytes < transfer.size &&

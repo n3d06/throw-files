@@ -84,17 +84,20 @@ png(logoSvg(150, { scale: 0.75, arrowOnly: true }), 150, path.join(web, "mstile-
   fs.writeFileSync(path.join(web, "favicon.ico"), Buffer.concat([header, ...entries, ...ico]));
 }
 
-// Social preview card, same layout as before with the new mark and name.
+// Social preview card in the site's dark colours.
 {
-  const card = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="420" viewBox="0 0 800 420">
-<rect width="800" height="420" fill="#f8f8fa"/>
-<rect x="55.5" y="55.5" width="689" height="309" rx="24" fill="#fff" stroke="#e1e3e8"/>
-<g transform="translate(92 88) scale(1.8)"><path d="${COOKIE48}" fill="${BLUE}"/><path d="${ARROW48}" fill="#fff"/></g>
-<text x="95" y="250" font-family="Segoe UI, Roboto, Arial, sans-serif" font-size="44"><tspan fill="${BLUE}">Throw</tspan><tspan fill="#1f1f23">Files</tspan></text>
-<text x="95" y="304" font-family="Segoe UI, Roboto, Arial, sans-serif" font-size="20" fill="#44474e">Send files straight from one device to another.</text>
-<text x="95" y="334" font-family="Segoe UI, Roboto, Arial, sans-serif" font-size="14" fill="#74777f">Direct P2P or relayed in memory. Nothing stored. No account.</text>
+  const font = 'font-family="Segoe UI, Roboto, Inter, Arial, sans-serif"';
+  const card = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<rect width="1200" height="630" fill="#181818"/>
+<rect y="558" width="1200" height="72" fill="#1f1f1f"/>
+<rect y="557" width="1200" height="2" fill="#2b2b2b"/>
+<g transform="translate(96 120) scale(2.5)"><path d="${COOKIE48}" fill="#4daafc"/><path d="${ARROW48}" fill="#181818"/></g>
+<text x="248" y="206" ${font} font-size="76"><tspan fill="#4daafc">Throw</tspan><tspan fill="#ffffff">Files</tspan></text>
+<text x="96" y="372" ${font} font-size="50" font-weight="600" fill="#ffffff">Send files straight to another device</text>
+<text x="96" y="436" ${font} font-size="32" fill="#9d9d9d">No account. Nothing stored.</text>
+<text x="96" y="605" ${font} font-size="28" fill="#cccccc">tf.n3d.site</text>
 </svg>`;
-  png(card, 800, path.join(web, "og_image.png"));
+  png(card, 1200, path.join(web, "og_image.png"));
 }
 
 // ── Android ────────────────────────────────────────────────────────────────
