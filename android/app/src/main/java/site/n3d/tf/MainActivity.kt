@@ -834,7 +834,8 @@ private fun TextRow(m: TextMsg, modifier: Modifier) {
                 contentDescription = if (m.incoming) "Received text" else "Sent text",
             )
             Spacer(Modifier.width(12.dp))
-            SelectionContainer(Modifier.weight(1f)) { Text(m.text, maxLines = 12, overflow = TextOverflow.Ellipsis) }
+            // A line break left at the end would show as an empty line and push the text off centre.
+            SelectionContainer(Modifier.weight(1f)) { Text(m.text.trimEnd(), maxLines = 12, overflow = TextOverflow.Ellipsis) }
             CopyButton(m.text, "Copy text")
         }
     }
