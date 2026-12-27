@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The wallpaper colours the app itself uses (Material You). -->
+<resources>
+    <color name="splash_background">@android:color/system_neutral1_900</color>
+    <color name="splash_mark">@android:color/system_accent1_200</color>
+    <color name="splash_arrow">@android:color/system_accent1_800</color>
+</resources>

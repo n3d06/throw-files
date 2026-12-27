@@ -205,6 +205,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        setUpSplash()
         if (savedInstanceState == null) {
             handle(intent)
             vm.client.rejoinLast()

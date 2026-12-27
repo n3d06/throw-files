@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="splash_background">#131314</color>
+    <color name="splash_mark">#A8C7FA</color>
+    <color name="splash_arrow">#062E6F</color>
+    <bool name="splash_light">false</bool>
+</resources>
