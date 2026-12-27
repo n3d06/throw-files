@@ -1542,6 +1542,95 @@ export const Home = memo(() => {
           </S.JoinCard>
         )}
 
+        {joinedChannel && (
+          <S.BottomBar>
+            {/* Wide screens have room for both actions; phones get the send button. */}
+            <S.WideSend>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  if (readyToSend()) openFilePicker();
+                }}
+              >
+                <Paperclip size={18} aria-hidden="true" />
+                Send files
+              </Button>
+              <Button
+                onClick={() => {
+                  if (readyToSend()) setShowText(true);
+                }}
+              >
+                <Type size={18} aria-hidden="true" />
+                Send text
+              </Button>
+            </S.WideSend>
+            <S.Toolbar role="toolbar" aria-label="Channel">
+              <S.IconButton
+                type="button"
+                onClick={() => setShowQr(true)}
+                title="Show QR code"
+                aria-label="Show QR code"
+              >
+                <QrCode />
+              </S.IconButton>
+              <S.IconButton
+                type="button"
+                onClick={shareLink}
+                title="Share link"
+                aria-label="Share link"
+              >
+                <Share2 />
+              </S.IconButton>
+              <S.IconButton
+                type="button"
+                onClick={leaveChannel}
+                disabled={transferring}
+                title={transferring ? "Cancel the transfers to leave" : "Leave channel"}
+                aria-label="Leave channel"
+              >
+                <LogOut />
+              </S.IconButton>
+            </S.Toolbar>
+            <S.SendMenu ref={sendMenuRef}>
+              {sendMenuOpen && (
+                <S.SendMenuItems id="send-menu">
+                  <S.SendMenuItem
+                    type="button"
+                    onClick={() => {
+                      setSendMenuOpen(false);
+                      if (readyToSend()) openFilePicker();
+                    }}
+                  >
+                    <Paperclip aria-hidden="true" />
+                    Files
+                  </S.SendMenuItem>
+                  <S.SendMenuItem
+                    type="button"
+                    onClick={() => {
+                      setSendMenuOpen(false);
+                      if (readyToSend()) setShowText(true);
+                    }}
+                  >
+                    <Type aria-hidden="true" />
+                    Text
+                  </S.SendMenuItem>
+                </S.SendMenuItems>
+              )}
+              <S.SendFab
+                type="button"
+                onClick={() => setSendMenuOpen((open) => !open)}
+                aria-expanded={sendMenuOpen}
+                aria-controls="send-menu"
+                title={sendMenuOpen ? "Close" : "Send"}
+                aria-label={sendMenuOpen ? "Close" : "Send"}
+                $open={sendMenuOpen}
+              >
+                {sendMenuOpen ? <X /> : <Send />}
+              </S.SendFab>
+            </S.SendMenu>
+          </S.BottomBar>
+        )}
+
         {/* Announced to screen readers: files wait here for a yes or no. */}
         <S.CardList aria-label="Incoming files" aria-live="polite">
           {offers.map((offer) => (
@@ -1746,7 +1835,7 @@ export const Home = memo(() => {
             {!joinedChannel
               ? "Type the code from your other device, or press + for a new channel."
               : hasPeer
-                ? "Drop or paste files here, or press the send button."
+                ? "Drop or paste files anywhere on this page."
                 : "Open this channel on another device to start."}
           </S.Hint>
         )}
@@ -1774,75 +1863,6 @@ export const Home = memo(() => {
           </S.FooterLinks>
         </S.Footer>
       </S.MainContainer>
-
-      {joinedChannel && (
-        <S.BottomBar>
-          <S.Toolbar role="toolbar" aria-label="Channel">
-            <S.IconButton
-              type="button"
-              onClick={() => setShowQr(true)}
-              title="Show QR code"
-              aria-label="Show QR code"
-            >
-              <QrCode />
-            </S.IconButton>
-            <S.IconButton
-              type="button"
-              onClick={shareLink}
-              title="Share link"
-              aria-label="Share link"
-            >
-              <Share2 />
-            </S.IconButton>
-            <S.IconButton
-              type="button"
-              onClick={leaveChannel}
-              disabled={transferring}
-              title={transferring ? "Cancel the transfers to leave" : "Leave channel"}
-              aria-label="Leave channel"
-            >
-              <LogOut />
-            </S.IconButton>
-          </S.Toolbar>
-          <S.SendMenu ref={sendMenuRef}>
-            {sendMenuOpen && (
-              <S.SendMenuItems id="send-menu">
-                <S.SendMenuItem
-                  type="button"
-                  onClick={() => {
-                    setSendMenuOpen(false);
-                    if (readyToSend()) openFilePicker();
-                  }}
-                >
-                  <Paperclip aria-hidden="true" />
-                  Files
-                </S.SendMenuItem>
-                <S.SendMenuItem
-                  type="button"
-                  onClick={() => {
-                    setSendMenuOpen(false);
-                    if (readyToSend()) setShowText(true);
-                  }}
-                >
-                  <Type aria-hidden="true" />
-                  Text
-                </S.SendMenuItem>
-              </S.SendMenuItems>
-            )}
-            <S.SendFab
-              type="button"
-              onClick={() => setSendMenuOpen((open) => !open)}
-              aria-expanded={sendMenuOpen}
-              aria-controls="send-menu"
-              title={sendMenuOpen ? "Close" : "Send"}
-              aria-label={sendMenuOpen ? "Close" : "Send"}
-              $open={sendMenuOpen}
-            >
-              {sendMenuOpen ? <X /> : <Send />}
-            </S.SendFab>
-          </S.SendMenu>
-        </S.BottomBar>
-      )}
 
       {isDragging && (
         <S.DropOverlay aria-hidden="true">

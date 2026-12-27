@@ -132,6 +132,10 @@ export const MainContainer = styled.div`
   @media (min-width: 600px) {
     padding: 88px 24px 112px;
   }
+
+  @media (min-width: 768px) {
+    padding-bottom: 32px;
+  }
 `;
 
 /**
@@ -690,7 +694,13 @@ export const Hint = styled.p`
   color: var(--md-on-surface-variant);
 `;
 
-/** Toolbar left, send button right, floating at the bottom of the column. */
+/** From here up the actions sit under the channel card instead of floating. */
+const wide = "@media (min-width: 768px)";
+
+/**
+ * Phones: toolbar left, send button right, floating at the bottom. Wide
+ * screens: a plain row under the channel card, sending first.
+ */
 export const BottomBar = styled.div`
   position: fixed;
   left: 50%;
@@ -706,6 +716,23 @@ export const BottomBar = styled.div`
   > * {
     pointer-events: auto;
   }
+
+  ${wide} {
+    position: static;
+    transform: none;
+    align-items: center;
+    width: 100%;
+    margin-top: 12px;
+  }
+`;
+
+export const WideSend = styled.div`
+  display: none;
+  gap: 8px;
+
+  ${wide} {
+    display: flex;
+  }
 `;
 
 export const Toolbar = styled.div`
@@ -718,10 +745,21 @@ export const Toolbar = styled.div`
   background: var(--md-surface-container-highest);
   color: var(--md-on-surface);
   box-shadow: var(--md-elevation-3);
+
+  ${wide} {
+    height: 40px;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+  }
 `;
 
 export const SendMenu = styled.div`
   position: relative;
+
+  ${wide} {
+    display: none;
+  }
 `;
 
 export const SendMenuItems = styled.div`
@@ -845,6 +883,10 @@ export const SnackbarHost = styled.div`
   z-index: 9999;
   width: min(560px, calc(100vw - 32px));
   pointer-events: none;
+
+  @media (min-width: 768px) {
+    bottom: 24px;
+  }
 `;
 
 export const Snackbar = styled.div<{ $visible: boolean; $leaving: boolean }>`
