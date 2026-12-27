@@ -1,6 +1,7 @@
 import {
   memo,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   ChangeEvent,
@@ -8,26 +9,27 @@ import {
   DragEvent,
   KeyboardEvent as ReactKeyboardEvent,
 } from "react";
+import { createPortal } from "react-dom";
 import {
-  RefreshCw,
-  Copy,
-  Share2,
-  QrCode,
-  Github,
-  History,
-  Zap,
-  File as FileIcon,
-  Users,
-  Upload,
-  Download,
-  X,
-  CheckCircle,
+  ArrowRight,
   Check,
+  Copy,
+  Download,
+  Github,
+  LogOut,
+  Paperclip,
+  Plus,
+  QrCode,
+  RefreshCw,
   Send,
+  Share2,
   Smartphone,
+  Type,
+  Upload,
+  Users,
+  X,
 } from "lucide-react";
 import { Modal } from "../../components/modal";
-import { Tooltip } from "../../components/tooltip";
 import { socket, type ConnectionState } from "../../utils/throw-socket";
 import { Button } from "../../components";
 import ThrowFileUpload, {
@@ -82,7 +84,7 @@ import type { TransferPath } from "../../utils/throw-file-upload";
 import * as S from "./styles";
 import { SnackbarHost, type ToastData, type ToastVariant } from "./snackbar";
 import { QrModal } from "./qr-modal";
-import { HistoryModal, formatTime, type HistoryEntry } from "./history-modal";
+import { STATUS_SLOT_ID } from "../../components/header";
 
 const FRONTEND_URL: string =
   (window as { ENV?: { REACT_APP_FRONTEND_URL?: string } }).ENV
@@ -152,6 +154,13 @@ interface TextMessage {
   direction: Direction;
 }
 
+/** A file this tab finished sending, kept in the list like in the Android app. */
+interface SentFile {
+  id: string;
+  name: string;
+  size: number;
+}
+
 /** Oldest snippets fall off past this, so a chatty channel can't grow forever. */
 const MAX_MESSAGES = 50;
 
@@ -170,13 +179,24 @@ interface ReceiveBuffer {
   hasher?: ChunkHasher;
 }
 
-const CONNECTION_LABEL: Record<ConnectionState, string> = {
-  idle: "Not connected",
-  connecting: "Connecting…",
-  open: "Connected",
-  reconnecting: "Reconnecting…",
-  failed: "Connection lost",
+/** Modal focuses its first control when it opens; typing should start here instead. */
+const focusTextArea = (el: HTMLTextAreaElement | null) => {
+  if (el) setTimeout(() => el.focus(), 20);
 };
+
+const MODES: { key: TransferMode; label: string; hint: string }[] = [
+  {
+    key: "auto",
+    label: "Auto",
+    hint: "Direct between devices when possible, otherwise through the server.",
+  },
+  {
+    key: "p2p",
+    label: "P2P",
+    hint: "Direct between devices only. Fails if they can't reach each other.",
+  },
+  { key: "relay", label: "Relay", hint: "Always through the server." },
+];
 
 function vibrate(): void {
   if (window.navigator?.vibrate) window.navigator.vibrate(200);
@@ -259,14 +279,14 @@ export const Home = memo(() => {
       ),
     [],
   );
-  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [sentFiles, setSentFiles] = useState<SentFile[]>([]);
   const [toasts, setToasts] = useState<ToastData[]>([]);
-  const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [showMode, setShowMode] = useState(false);
+  const [showText, setShowText] = useState(false);
+  const [sendMenuOpen, setSendMenuOpen] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const [copied, setCopied] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  /** Which tab of the send card is showing. */
-  const [sendMode, setSendMode] = useState<"file" | "text">("file");
   const [textDraft, setTextDraft] = useState("");
   const [messages, setMessages] = useState<TextMessage[]>([]);
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
@@ -417,10 +437,6 @@ export const Home = memo(() => {
     [dropTransfer],
   );
 
-  const addHistory = useCallback((entry: HistoryEntry) => {
-    setHistory((prev) => [entry, ...prev]);
-  }, []);
-
   // ── Channel ───────────────────────────────────────────────────────────────
 
   const joinChannel = useCallback(
@@ -468,31 +484,46 @@ export const Home = memo(() => {
     joinChannel(generateChannelCode());
   }, [joinChannel]);
 
+  /** Back to the code field. Off while files are moving; those are cancelled first. */
+  const leaveChannel = useCallback(() => {
+    offersRef.current.forEach((o) => socket.emit("file-decline", { id: o.id }));
+    setOffers([]);
+    socket.disconnect();
+    probe.reset();
+    setConnectedUsers(0);
+    setJoinedChannel(null);
+    setCode("");
+    setSendMenuOpen(false);
+    window.history.replaceState({}, "", window.location.pathname);
+  }, [probe]);
+
   // ── Sending ───────────────────────────────────────────────────────────────
+
+  /** Whether somebody is there to receive; says why when not. */
+  const readyToSend = useCallback((): boolean => {
+    if (!joinedChannelRef.current || !socket.connected) {
+      addToast("Not connected", "Join a channel first.", "error");
+      return false;
+    }
+    // The relay drops chunks when nobody else is in the channel, so sending
+    // alone would report success for a file nobody received.
+    if (connectedUsersRef.current < 2) {
+      addToast(
+        "No one to send to",
+        "Wait for another device to join this channel first.",
+        "warning",
+      );
+      return false;
+    }
+    return true;
+  }, [addToast]);
 
   const sendFiles = useCallback(
     async (files: File[]) => {
       if (files.length === 0) return;
 
       const channel = joinedChannelRef.current;
-      if (!channel || !socket.connected) {
-        addToast(
-          "Not connected",
-          "Join a channel and wait for the green light before sending.",
-          "error",
-        );
-        return;
-      }
-      // The relay drops chunks when nobody else is in the channel, so sending
-      // alone would report success for a file nobody received.
-      if (connectedUsersRef.current < 2) {
-        addToast(
-          "No one to send to",
-          "Wait for another device to join this channel first.",
-          "warning",
-        );
-        return;
-      }
+      if (!channel || !readyToSend()) return;
       if (uploader.hasActiveUploads) {
         addToast(
           "Already sending",
@@ -506,7 +537,7 @@ export const Home = memo(() => {
       // answers once.
       await uploader.submitFiles(files as SubmitFile[], channel);
     },
-    [addToast, uploader],
+    [addToast, readyToSend, uploader],
   );
 
   const addMessage = useCallback((message: TextMessage) => {
@@ -525,28 +556,14 @@ export const Home = memo(() => {
       );
       return;
     }
-    if (!joinedChannelRef.current || !socket.connected) {
-      addToast(
-        "Not connected",
-        "Join a channel and wait for the green light before sending.",
-        "error",
-      );
-      return;
-    }
-    if (connectedUsersRef.current < 2) {
-      addToast(
-        "No one to send to",
-        "Wait for another device to join this channel first.",
-        "warning",
-      );
-      return;
-    }
+    if (!readyToSend()) return;
 
     const id = crypto.randomUUID();
     socket.emit("text", { id, text });
     addMessage({ id, text, at: Date.now(), direction: "send" });
     setTextDraft("");
-  }, [textDraft, addToast, addMessage]);
+    setShowText(false);
+  }, [textDraft, addToast, readyToSend, addMessage]);
 
   const handleTextKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
@@ -918,15 +935,6 @@ export const Home = memo(() => {
         },
         ...prev,
       ]);
-      addHistory({
-        id: data.id,
-        name: buffer.info.name,
-        size: buffer.info.size,
-        at: Date.now(),
-        channel: joinedChannelRef.current ?? "",
-        compressed: buffer.info.compressed,
-        direction: "receive",
-      });
       vibrate();
       const check = verified ? " Integrity verified (SHA-256)." : "";
       addToast(
@@ -956,7 +964,7 @@ export const Home = memo(() => {
         discardBuffer(data.id);
         addToast(
           "Couldn't connect directly (P2P)",
-          `${name} was not sent: the sender is set to P2P only. The status line above shows why P2P is unavailable.`,
+          `${name} was not sent: the sender is set to P2P only. Tap the status at the top to see why.`,
           "warning",
         );
         return;
@@ -1044,7 +1052,6 @@ export const Home = memo(() => {
     };
   }, [
     addToast,
-    addHistory,
     addMessage,
     armTimeout,
     discardBuffer,
@@ -1075,15 +1082,10 @@ export const Home = memo(() => {
 
     const onComplete = ({ file }: { file: UploadFileInfo }) => {
       dropTransfer(file.id);
-      addHistory({
-        id: file.id,
-        name: file.name,
-        size: file.size,
-        at: Date.now(),
-        channel: joinedChannelRef.current ?? "",
-        compressed: file.compressed,
-        direction: "send",
-      });
+      setSentFiles((prev) => [
+        { id: file.id, name: file.name, size: file.size },
+        ...prev,
+      ]);
       addToast("Sent", `${file.name} was delivered.`, "success");
       if (fileRef.current) fileRef.current.value = "";
     };
@@ -1123,7 +1125,6 @@ export const Home = memo(() => {
   }, [
     uploader,
     addToast,
-    addHistory,
     dropTransfer,
     setTransferBytes,
     upsertTransfer,
@@ -1132,6 +1133,7 @@ export const Home = memo(() => {
   // ── Mount ─────────────────────────────────────────────────────────────────
 
   useEffect(() => {
+    // Without a valid link nothing is joined: the page asks for a code.
     // Shared links are normalized, so `?channel=abc123` now works instead of
     // silently failing validation and never connecting.
     const raw = new URLSearchParams(window.location.search).get("channel");
@@ -1139,11 +1141,11 @@ export const Home = memo(() => {
     if (raw && !isValidChannelCode(fromUrl)) {
       addToast(
         "Link problem",
-        "That link's channel code was incomplete, so we generated a fresh one.",
+        "That link's channel code is incomplete. Type the code instead.",
         "warning",
       );
     }
-    joinChannel(isValidChannelCode(fromUrl) ? fromUrl : generateChannelCode());
+    if (isValidChannelCode(fromUrl)) joinChannel(fromUrl);
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1306,12 +1308,60 @@ export const Home = memo(() => {
   }, [joinedChannel]);
 
   const hasPeer = connectedUsers > 1;
-  const canSend = connectionState === "open" && hasPeer && !transferring;
-  // Text rides its own control frame, so it can go out mid file transfer.
-  const canSendText = connectionState === "open" && hasPeer;
+
+  // The header sits outside this page; the status pill goes into its slot.
+  const [statusSlot, setStatusSlot] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => setStatusSlot(document.getElementById(STATUS_SLOT_ID)), []);
+
+  /** One word for the connection, as in the Android app's status pill. */
+  const status: { tone: S.StatusTone; label: string } = !joinedChannel
+    ? { tone: "idle", label: MODES.find((m) => m.key === transferMode)!.label }
+    : connectionState === "failed"
+      ? { tone: "error", label: "Offline" }
+      : connectionState !== "open"
+        ? { tone: "busy", label: "Connecting" }
+        : !hasPeer
+          ? { tone: "idle", label: "Waiting" }
+          : transferMode === "relay"
+            ? { tone: "relay", label: "Relay" }
+            : probeSummary?.tone === "ok"
+              ? { tone: "p2p", label: "P2P" }
+              : probeSummary?.tone === "checking"
+                ? { tone: "busy", label: "Checking" }
+                : transferMode === "p2p"
+                  ? { tone: "error", label: "No P2P" }
+                  : { tone: "relay", label: "Relay" };
+  const offline = Boolean(joinedChannel) && connectionState === "failed";
+
+  // The send menu closes on Escape and on a click anywhere else.
+  const sendMenuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!sendMenuOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSendMenuOpen(false);
+    };
+    const onDown = (event: PointerEvent) => {
+      if (!sendMenuRef.current?.contains(event.target as Node)) setSendMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown);
+    };
+  }, [sendMenuOpen]);
+
+  const unsaved = readyFiles.filter((f) => !f.savedToDisk);
+  const empty =
+    offers.length + transfers.length + readyFiles.length + sentFiles.length + messages.length === 0;
 
   return (
-    <S.HomeComponent>
+    <S.HomeComponent
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
       <S.SkipToContent href="#main-content">
         Skip to main content
       </S.SkipToContent>
@@ -1352,442 +1402,218 @@ export const Home = memo(() => {
         )}
       </Modal>
 
-      {/* Consent prompt for the oldest pending offer. Closing it declines. */}
-      <Modal
-        visible={offers.length > 0}
-        onClose={() => offers[0] && !accepting && declineOffer(offers[0])}
-        title={offers[0]?.batch ? `Receive ${offers[0].batch.count} files?` : "Receive this file?"}
-        width={440}
-        footer={
-          offers[0] && (
-            <S.ModalFooter>
-              <Button
-                variant="text"
-                onClick={() => declineOffer(offers[0])}
-                disabled={accepting}
-              >
-                Decline
-              </Button>
-              <Button
-                variant="primary"
-                onClick={() => void acceptOffer(offers[0])}
-                loading={accepting}
-              >
-                {offers[0].batch
-                  ? canSaveToFolder() ? "Accept and choose folder" : "Accept all"
-                  : canSaveToDisk() ? "Accept and choose where" : "Accept"}
-              </Button>
-            </S.ModalFooter>
-          )
-        }
-      >
-        {offers[0] && (
-          <S.OfferBody>
-            <S.OfferFile>
-              <S.FileIconWrapper $receiving>
-                <FileIcon size={20} />
-              </S.FileIconWrapper>
-              <S.FileNameText title={offers[0].name}>
-                {offers[0].batch
-                  ? `${offers[0].batch.count} files`
-                  : trimFileName(offers[0].name, 32)}
-              </S.FileNameText>
-              {offers[0].compressed && <S.ZipBadge>ZIP</S.ZipBadge>}
-              <S.ReadySize>{formatFileSize(offers[0].batch?.size ?? offers[0].size)}</S.ReadySize>
-            </S.OfferFile>
-            <p>
-              {offers[0].batch
-                ? `Another device on #${joinedChannel} wants to send you ${offers[0].batch.count} files. ${
-                    canSaveToFolder()
-                      ? "They will be written straight into the folder you choose."
-                      : "They will stay in this tab until you press Save."
-                  }`
-                : `Another device on #${joinedChannel} wants to send you this file. ${
-                    canSaveToDisk()
-                      ? "It will be written straight to the place you choose."
-                      : "It will stay in this tab until you press Save."
-                  }`}
-            </p>
-            {offers.length > 1 && (
-              <S.OfferQueue>
-                {offers.length - 1} more waiting after this one
-              </S.OfferQueue>
-            )}
-          </S.OfferBody>
+      {statusSlot &&
+        createPortal(
+          <S.StatusPill
+            type="button"
+            onClick={offline ? retryConnection : () => setShowMode(true)}
+            title={offline ? "Retry" : "Connection and transfer mode"}
+          >
+            <S.StatusDot $tone={status.tone} aria-hidden="true" />
+            <span role="status">{status.label}</span>
+            {offline && <RefreshCw size={14} aria-label="Retry" />}
+          </S.StatusPill>,
+          statusSlot,
         )}
+
+      <Modal
+        visible={showMode}
+        onClose={() => setShowMode(false)}
+        title="Transfer mode"
+        width={400}
+      >
+        <S.ModeRow>
+          <S.SegmentedButton role="radiogroup" aria-label="Transfer mode">
+            {MODES.map((option) => {
+              const selected = transferMode === option.key;
+              return (
+                <S.Segment
+                  key={option.key}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  $selected={selected}
+                  disabled={option.key !== "relay" && !supportsP2P()}
+                  onClick={() => setTransferMode(option.key)}
+                >
+                  {selected && <Check size={18} aria-hidden="true" />}
+                  {option.label}
+                </S.Segment>
+              );
+            })}
+          </S.SegmentedButton>
+          <S.ModeHint>{MODES.find((m) => m.key === transferMode)?.hint}</S.ModeHint>
+          {probeText && <S.ModeHint>{probeText}</S.ModeHint>}
+          {probeDetail && <S.ModeHint>{probeDetail}</S.ModeHint>}
+        </S.ModeRow>
       </Modal>
 
-      <HistoryModal
-        visible={showHistoryModal}
-        onClose={() => setShowHistoryModal(false)}
-        history={history}
-        onClearHistory={() => setHistory([])}
-      />
-
-      <S.MainContainer id="main-content" role="main" tabIndex={-1}>
-        <S.Panel>
-          <S.PanelBody>
-            <S.Section>
-            <S.SectionLabel>Your channel</S.SectionLabel>
-            <S.ChannelBox>
-              <S.ChannelCode aria-label={`Channel code ${joinedChannel ?? "none"}`}>
-                {/* Keyed on the code so a new channel fades in once. */}
-                <S.ChannelChars key={joinedChannel ?? "none"} aria-hidden="true">
-                  {joinedChannel ?? "······"}
-                </S.ChannelChars>
-              </S.ChannelCode>
-              <S.ActionButtons>
-                <S.IconButton
-                  onClick={copyCode}
-                  title="Copy code"
-                  aria-label="Copy channel code"
-                  $success={copied}
-                >
-                  <S.SwapIcon key={copied ? "done" : "copy"}>
-                    {copied ? <Check size={16} strokeWidth={3} /> : <Copy size={16} />}
-                  </S.SwapIcon>
-                </S.IconButton>
-                <S.IconButton
-                  onClick={shareLink}
-                  title="Share link"
-                  aria-label="Share channel link"
-                >
-                  <Share2 size={16} />
-                </S.IconButton>
-                <S.IconButton
-                  onClick={() => setShowQr(true)}
-                  title="Show QR code"
-                  aria-label="Show QR code for this channel"
-                >
-                  <QrCode size={16} />
-                </S.IconButton>
-              </S.ActionButtons>
-            </S.ChannelBox>
-            </S.Section>
-          <S.Section>
-          <S.JoinSection>
-            <S.InputWrapper>
-              <S.OutlinedField $bg="var(--md-surface)">
-                <S.StyledInput
-                  id="channel-code-input"
-                  onChange={handleCodeChange}
-                  onKeyDown={handleCodeKeyDown}
-                  placeholder={`${CHANNEL_CODE_LENGTH} letters or digits`}
-                  value={code}
-                  maxLength={CHANNEL_CODE_LENGTH}
-                  autoComplete="off"
-                  autoCapitalize="characters"
-                  autoCorrect="off"
-                  spellCheck="false"
-                />
-                <label htmlFor="channel-code-input">Channel code</label>
-              </S.OutlinedField>
-            </S.InputWrapper>
-            <Tooltip title="Generate new">
-              <S.RefreshButton
-                onClick={handleGenerate}
-                aria-label="Generate a new channel code"
-              >
-                <RefreshCw size={16} />
-              </S.RefreshButton>
-            </Tooltip>
+      <Modal
+        visible={showText && joinedChannel !== null}
+        onClose={() => setShowText(false)}
+        title="Send text"
+        width={480}
+        footer={
+          <S.ModalFooter>
+            <S.TextHint $over={textDraft.length > MAX_TEXT_CHARS}>
+              {textDraft.length > MAX_TEXT_CHARS
+                ? `${textDraft.length.toLocaleString("en-US")} / ${MAX_TEXT_CHARS.toLocaleString("en-US")} characters`
+                : "Ctrl + Enter to send"}
+            </S.TextHint>
             <Button
               variant="primary"
-              onClick={() => joinChannel(code)}
-              disabled={
-                !isValidChannelCode(code) ||
-                transferring ||
-                code === joinedChannel
-              }
+              onClick={sendText}
+              disabled={textSendProblem(textDraft) !== null}
             >
-              <Zap size={16} />
-              Join
+              <Send size={16} />
+              Send
             </Button>
-          </S.JoinSection>
-          </S.Section>
-                <S.StatusRow>
-                <S.StatusLine $state={connectionState} role="status" aria-live="polite">
-                  <S.LiveDot $state={connectionState} aria-hidden="true" />
-                  <span key={connectionState}>{CONNECTION_LABEL[connectionState]}</span>
-                  {connectionState === "failed" && (
-                    <S.BannerAction onClick={retryConnection}>Retry</S.BannerAction>
-                  )}
-                </S.StatusLine>
-                <S.DeviceCount>
-                  <Users size={14} />
-                  <span>
-                    <S.CountPop key={connectedUsers}>{connectedUsers}</S.CountPop>{" "}
-                    {connectedUsers === 1 ? "device" : "devices"} on this channel
-                  </span>
-                </S.DeviceCount>
-                {probeSummary && (
-                  <S.ProbeLine
-                    $tone={probeSummary.tone}
-                    role="status"
-                    aria-live="polite"
-                    title={probeDetail || undefined}
-                  >
-                    <Zap size={14} aria-hidden="true" />
-                    <span>{probeText}</span>
-                  </S.ProbeLine>
-                )}
-                </S.StatusRow>
-          <S.ModeRow>
-            <S.SegmentedButton role="radiogroup" aria-label="Transfer mode">
-              {(
-                [
-                  { key: "auto", label: "Auto" },
-                  { key: "p2p", label: "P2P" },
-                  { key: "relay", label: "Relay" },
-                ] as const
-              ).map((option) => {
-                const selected = transferMode === option.key;
-                return (
-                  <S.Segment
-                    key={option.key}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    $selected={selected}
-                    disabled={option.key !== "relay" && !supportsP2P()}
-                    onClick={() => setTransferMode(option.key)}
-                  >
-                    {selected && <Check size={18} aria-hidden="true" />}
-                    {option.label}
-                  </S.Segment>
-                );
-              })}
-            </S.SegmentedButton>
-            <S.ModeHint>
-              {transferMode === "auto"
-                ? "Direct between devices when possible, otherwise through the server."
-                : transferMode === "p2p"
-                  ? "Direct between devices only. Fails if they can't reach each other."
-                  : "Always through the server."}
-            </S.ModeHint>
-          </S.ModeRow>
-          {/* File and text share one card behind MD3 tabs. Drag events sit on
-              the card, so dragging a file in from the Text tab still lands. */}
-          <S.SendCard
-            onDragEnter={(event) => {
-              handleDragEnter(event);
-              if (Array.from(event.dataTransfer?.types ?? []).includes("Files"))
-                setSendMode("file");
-            }}
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-          >
-            <S.SendTabs role="tablist" aria-label="What to send">
-              {(
-                [
-                  { key: "file", label: "File" },
-                  { key: "text", label: "Text" },
-                ] as const
-              ).map((tab, i, tabs) => (
-                <S.SendTab
-                  key={tab.key}
-                  id={`send-tab-${tab.key}`}
-                  role="tab"
-                  type="button"
-                  aria-selected={sendMode === tab.key}
-                  aria-controls={`send-panel-${tab.key}`}
-                  tabIndex={sendMode === tab.key ? 0 : -1}
-                  $active={sendMode === tab.key}
-                  onClick={() => setSendMode(tab.key)}
-                  onKeyDown={(event) => {
-                    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
-                      return;
-                    event.preventDefault();
-                    const next =
-                      tabs[(i + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length];
-                    setSendMode(next.key);
-                    document.getElementById(`send-tab-${next.key}`)?.focus();
-                  }}
-                >
-                  {tab.label}
-                </S.SendTab>
-              ))}
-            </S.SendTabs>
+          </S.ModalFooter>
+        }
+      >
+        <S.TextArea
+          ref={focusTextArea}
+          value={textDraft}
+          onChange={(e) => setTextDraft(e.target.value)}
+          onKeyDown={handleTextKeyDown}
+          placeholder="Text or link"
+          aria-label="Text or link"
+          rows={6}
+          spellCheck="false"
+        />
+      </Modal>
 
-          <S.SendPanels>
-          <S.FileSection
-            id="send-panel-file"
-            role="tabpanel"
-            aria-labelledby="send-tab-file"
-            $dragging={isDragging}
-            $inactive={sendMode !== "file"}
-            aria-hidden={sendMode !== "file" || undefined}
+      <S.MainContainer id="main-content" role="main" tabIndex={-1}>
+        {joinedChannel ? (
+          <S.ChannelCard
+            type="button"
+            onClick={copyCode}
+            title="Copy code"
+            aria-label={`Channel ${joinedChannel}, copy code`}
           >
-            {transferring ? (
-              <S.CircularProgress
-                role="progressbar"
-                aria-label="Transfer in progress"
-              />
-            ) : (
-              <S.SendButtonWrapper>
-                <S.SendButton
-                  variant="primary"
-                  size="large"
-                  onClick={openFilePicker}
-                  disabled={!canSend}
-                  aria-label="Choose files to send"
-                >
-                  <Upload size={20} aria-hidden="true" />
-                  {isDragging ? "Drop to send" : "Send files"}
-                </S.SendButton>
-                <S.PasteHint>
-                  {connectionState === "open" && !hasPeer ? (
-                    "Waiting for another device to join this channel…"
-                  ) : (
-                    <>
-                      drag &amp; drop, or <S.PasteText>paste</S.PasteText> from
-                      the clipboard
-                    </>
-                  )}
-                </S.PasteHint>
-              </S.SendButtonWrapper>
+            <S.ChannelCode key={joinedChannel}>{joinedChannel}</S.ChannelCode>
+            {copied && (
+              <S.Copied>
+                <Check size={20} aria-hidden="true" />
+              </S.Copied>
             )}
-          </S.FileSection>
-            <S.TextComposer
-              id="send-panel-text"
-              role="tabpanel"
-              aria-labelledby="send-tab-text"
-              $inactive={sendMode !== "text"}
-              aria-hidden={sendMode !== "text" || undefined}
+            {connectionState === "open" && (
+              <S.DeviceCount title="Devices on this channel">
+                <Users size={20} aria-hidden="true" />
+                {connectedUsers}
+              </S.DeviceCount>
+            )}
+          </S.ChannelCard>
+        ) : (
+          <S.JoinCard>
+            <S.OutlinedField $bg="var(--md-surface-container-high)">
+              <S.StyledInput
+                id="channel-code-input"
+                onChange={handleCodeChange}
+                onKeyDown={handleCodeKeyDown}
+                placeholder={`${CHANNEL_CODE_LENGTH} letters or digits`}
+                value={code}
+                maxLength={CHANNEL_CODE_LENGTH}
+                autoComplete="off"
+                autoCapitalize="characters"
+                autoCorrect="off"
+                spellCheck="false"
+                enterKeyHint="go"
+              />
+              <label htmlFor="channel-code-input">Channel code</label>
+              <S.JoinButton
+                type="button"
+                onClick={() => joinChannel(code)}
+                disabled={!isValidChannelCode(code)}
+                title="Join"
+                aria-label="Join"
+              >
+                <ArrowRight />
+              </S.JoinButton>
+            </S.OutlinedField>
+            <S.IconButtonSecondary
+              type="button"
+              onClick={handleGenerate}
+              title="New channel"
+              aria-label="New channel"
             >
-              <S.OutlinedField $bg="var(--md-surface-container-low)" $grow>
-                <S.TextArea
-                  id="text-input"
-                  value={textDraft}
-                  onChange={(e) => setTextDraft(e.target.value)}
-                  onKeyDown={handleTextKeyDown}
-                  placeholder={
-                    hasPeer
-                      ? "Text, a link, a code snippet…"
-                      : "Waiting for another device to join…"
-                  }
-                  spellCheck="false"
-                />
-                <label htmlFor="text-input">Message</label>
-              </S.OutlinedField>
-              <S.TextComposerFooter>
-                <S.TextHint $over={textDraft.length > MAX_TEXT_CHARS}>
-                  {textDraft.length > MAX_TEXT_CHARS
-                    ? `${textDraft.length.toLocaleString("en-US")} / ${MAX_TEXT_CHARS.toLocaleString("en-US")} characters`
-                    : "Ctrl + Enter to send"}
-                </S.TextHint>
-                <Button
-                  variant="primary"
-                  onClick={sendText}
-                  disabled={!canSendText || textSendProblem(textDraft) !== null}
-                >
-                  <Send size={15} />
-                  Send text
-                </Button>
-              </S.TextComposerFooter>
-            </S.TextComposer>
-          </S.SendPanels>
-          </S.SendCard>
-          {messages.length > 0 && (
-            <S.Section>
-              <S.SectionLabel>Messages — {messages.length}</S.SectionLabel>
-              <S.MessageList aria-label="Text messages" aria-live="polite">
-                {messages.map((message) => {
-                  const mine = message.direction === "send";
-                  return (
-                    <S.MessageItem key={message.id} $mine={mine}>
-                      <S.MessageBody>
-                        <S.MessageMeta>
-                          {mine ? "You sent" : "Received"} ·{" "}
-                          {formatTime(message.at)}
-                        </S.MessageMeta>
-                        <S.MessageText>{message.text}</S.MessageText>
-                      </S.MessageBody>
-                      <S.IconButton
-                        onClick={() => void copyMessage(message)}
-                        title="Copy text"
-                        aria-label="Copy text"
-                        $success={copiedMessageId === message.id}
-                      >
-                        <S.SwapIcon
-                          key={copiedMessageId === message.id ? "done" : "copy"}
-                        >
-                          {copiedMessageId === message.id ? (
-                            <Check size={16} strokeWidth={3} />
-                          ) : (
-                            <Copy size={16} />
-                          )}
-                        </S.SwapIcon>
-                      </S.IconButton>
-                      <S.CancelButton
-                        onClick={() => dismissMessage(message.id)}
-                        title="Remove"
-                        aria-label="Remove message"
-                      >
-                        <X size={14} />
-                      </S.CancelButton>
-                    </S.MessageItem>
-                  );
-                })}
-              </S.MessageList>
-            </S.Section>
-          )}
-          {transfers.length > 0 && (
-            <S.Section>
-            <S.SectionLabel>In progress — {transfers.length}</S.SectionLabel>
-            <S.TransferList>
-              {transfers.map((transfer) => {
-                const receiving = transfer.direction === "receive";
-                const percent =
-                  transfer.size > 0
-                    ? Math.min(
-                        100,
-                        (transfer.bytes / transfer.size) * 100,
-                      )
-                    : 0;
-                return (
-                  <S.TransferItem key={transfer.id}>
-                    <S.TransferItemHeader>
-                      <S.FileNameWrapper>
-                        <S.FileIconWrapper $receiving={receiving}>
-                          <FileIcon size={15} />
-                        </S.FileIconWrapper>
-                        <S.FileNameText title={transfer.name}>
-                          {trimFileName(transfer.name, 28)}
-                        </S.FileNameText>
-                        {transfer.compressed && (
-                          <S.ZipBadge>ZIP</S.ZipBadge>
-                        )}
-                        {transfer.path && (
-                          <S.PathBadge
-                            $p2p={transfer.path === "p2p"}
-                            title={
-                              transfer.path === "p2p"
-                                ? "Direct between devices, end-to-end encrypted"
-                                : "Through the relay server"
-                            }
-                          >
-                            {transfer.path === "p2p" ? "P2P" : "Relay"}
-                          </S.PathBadge>
-                        )}
-                      </S.FileNameWrapper>
-                      <S.TransferStatus $receiving={receiving}>
-                        <S.StatusDot $receiving={receiving} />
-                        {transfer.waiting
-                          ? "Waiting for accept"
-                          : receiving
-                            ? "Receiving"
-                            : "Sending"}
-                      </S.TransferStatus>
-                      <S.CancelButton
-                        onClick={() => cancelTransfer(transfer)}
-                        title="Cancel transfer"
-                        aria-label={`Cancel ${transfer.name}`}
-                      >
-                        <X size={14} />
-                      </S.CancelButton>
-                    </S.TransferItemHeader>
+              <Plus />
+            </S.IconButtonSecondary>
+          </S.JoinCard>
+        )}
+
+        {/* Announced to screen readers: files wait here for a yes or no. */}
+        <S.CardList aria-label="Incoming files" aria-live="polite">
+          {offers.map((offer) => (
+            <S.Card key={offer.id}>
+              <Download aria-hidden="true" />
+              <S.CardBody>
+                <S.CardTitle title={offer.name}>
+                  {offer.batch ? `${offer.batch.count} files` : offer.name}
+                </S.CardTitle>
+                <S.CardMeta>
+                  {formatFileSize(offer.batch?.size ?? offer.size)}
+                  {(offer.batch ? canSaveToFolder() : canSaveToDisk())
+                    ? " · choose where to save"
+                    : " · kept in this tab"}
+                </S.CardMeta>
+              </S.CardBody>
+              <S.OutlinedIconButton
+                type="button"
+                onClick={() => declineOffer(offer)}
+                disabled={accepting}
+                title="Decline"
+                aria-label={`Decline ${offer.name}`}
+              >
+                <X />
+              </S.OutlinedIconButton>
+              <S.FilledIconButton
+                type="button"
+                onClick={() => void acceptOffer(offer)}
+                disabled={accepting}
+                title="Accept"
+                aria-label={`Accept ${offer.name}`}
+              >
+                <Check />
+              </S.FilledIconButton>
+            </S.Card>
+          ))}
+        </S.CardList>
+
+        <S.CardList aria-label="Transfers">
+          {transfers.map((transfer) => {
+            const receiving = transfer.direction === "receive";
+            const percent =
+              transfer.size > 0
+                ? Math.min(100, (transfer.bytes / transfer.size) * 100)
+                : 0;
+            const left =
+              transfer.rate && transfer.bytes < transfer.size
+                ? formatTimeLeft(transfer.size - transfer.bytes, transfer.rate)
+                : null;
+            const meta = [
+              transfer.waiting
+                ? formatFileSize(transfer.size)
+                : `${formatFileSize(transfer.bytes)} / ${formatFileSize(transfer.size)}`,
+              transfer.waiting && "Waiting for accept",
+              transfer.path && (transfer.path === "p2p" ? "P2P" : "Relay"),
+              transfer.rate &&
+                transfer.bytes < transfer.size &&
+                `${formatFileSize(transfer.rate)}/s`,
+              left,
+            ].filter(Boolean);
+            return (
+              <S.Card key={transfer.id}>
+                {transfer.bytes === 0 ? (
+                  <S.CircularProgress aria-hidden="true" />
+                ) : receiving ? (
+                  <Download aria-label="Receiving" />
+                ) : (
+                  <Upload aria-label="Sending" />
+                )}
+                <S.CardBody>
+                  <S.CardTitle title={transfer.name}>{transfer.name}</S.CardTitle>
+                  {transfer.bytes > 0 && (
                     <S.ProgressTrack
                       role="progressbar"
                       aria-valuenow={Math.round(percent)}
@@ -1797,112 +1623,133 @@ export const Home = memo(() => {
                     >
                       <S.ProgressFill style={{ width: `${percent}%` }} />
                     </S.ProgressTrack>
-                    <S.ProgressInfo>
-                      <S.ProgressPercent>
-                        {percent.toFixed(1)}%
-                        {transfer.rate && transfer.bytes < transfer.size ? (
-                          <S.ProgressSize>
-                            {" · "}
-                            {formatFileSize(transfer.rate)}/s
-                            {(() => {
-                              const left = formatTimeLeft(
-                                transfer.size - transfer.bytes,
-                                transfer.rate,
-                              );
-                              return left ? ` · ${left}` : "";
-                            })()}
-                          </S.ProgressSize>
-                        ) : null}
-                      </S.ProgressPercent>
-                      <S.ProgressSize>
-                        {formatFileSize(transfer.bytes)} /{" "}
-                        {formatFileSize(transfer.size)}
-                      </S.ProgressSize>
-                    </S.ProgressInfo>
-                  </S.TransferItem>
-                );
-              })}
-            </S.TransferList>
-            </S.Section>
-          )}
-
-          {readyFiles.length > 0 && (
-            <S.Section>
-            <S.SectionLabel>
-              Received — {readyFiles.length}
-              {/* Where files can't go straight to a folder, one click saves them all. */}
-              {readyFiles.filter((f) => !f.savedToDisk).length > 1 && (
-                <Button
-                  variant="text"
-                  onClick={() => readyFiles.filter((f) => !f.savedToDisk).forEach(saveFile)}
-                >
-                  Save all
-                </Button>
-              )}
-            </S.SectionLabel>
-            <S.ReadyList aria-label="Received files">
-              {readyFiles.map((file) => (
-                <S.ReadyItem key={file.id}>
-                  {file.previewUrl && (
-                    <S.ReadyPreview
-                      type="button"
-                      onClick={() => setViewingId(file.id)}
-                      aria-label={`View ${file.name} full size`}
-                    >
-                      <img
-                        src={file.previewUrl}
-                        alt={file.name}
-                        onError={() => dropPreview(file.id)}
-                      />
-                    </S.ReadyPreview>
                   )}
-                  <S.FileNameWrapper>
-                    <S.FileIconWrapper $receiving>
-                      <CheckCircle size={15} />
-                    </S.FileIconWrapper>
-                    <S.FileNameText title={file.name}>
-                      {trimFileName(file.name, 24)}
-                    </S.FileNameText>
-                    {file.compressed && <S.ZipBadge>ZIP</S.ZipBadge>}
-                  </S.FileNameWrapper>
-                  <S.ReadyActions>
-                    <S.ReadySize>{formatFileSize(file.size)}</S.ReadySize>
-                    {file.savedToDisk ? (
-                      <S.SavedLabel>
-                        <Check size={16} aria-hidden="true" />
-                        Saved
-                      </S.SavedLabel>
-                    ) : (
-                      <Button
-                        variant="success"
-                        size="small"
-                        onClick={() => saveFile(file)}
-                      >
-                        <Download size={14} />
-                        Save
-                      </Button>
-                    )}
-                    <S.CancelButton
-                      onClick={() => dismissReadyFile(file.id)}
-                      title={file.savedToDisk ? "Remove from list" : "Discard"}
-                      aria-label={`${file.savedToDisk ? "Remove" : "Discard"} ${file.name}`}
-                    >
-                      <X size={14} />
-                    </S.CancelButton>
-                  </S.ReadyActions>
-                </S.ReadyItem>
-              ))}
-            </S.ReadyList>
-            </S.Section>
+                  <S.CardMeta>{meta.join(" · ")}</S.CardMeta>
+                </S.CardBody>
+                <S.IconButton
+                  type="button"
+                  onClick={() => cancelTransfer(transfer)}
+                  title="Cancel"
+                  aria-label={`Cancel ${transfer.name}`}
+                >
+                  <X />
+                </S.IconButton>
+              </S.Card>
+            );
+          })}
+
+          {/* Where files can't go straight to a folder, one click saves them all. */}
+          {unsaved.length > 1 && (
+            <S.SaveAll>
+              <Button variant="text" onClick={() => unsaved.forEach(saveFile)}>
+                <Download size={18} />
+                Save all ({unsaved.length})
+              </Button>
+            </S.SaveAll>
           )}
-                {history.length > 0 && (
-                  <S.ViewAllButton onClick={() => setShowHistoryModal(true)}>
-                    <History size={18} aria-hidden="true" />
-                    View all history ({history.length})
-                  </S.ViewAllButton>
-                )}
-        </S.PanelBody>
-</S.Panel>
+          {readyFiles.map((file) => (
+            <S.Card key={file.id}>
+              <Download aria-label="Received" />
+              <S.CardBody>
+                <S.CardTitle title={file.name}>{file.name}</S.CardTitle>
+                <S.CardMeta>
+                  {formatFileSize(file.size)} · {file.savedToDisk ? "Saved" : "Received"}
+                </S.CardMeta>
+              </S.CardBody>
+              {!file.savedToDisk && (
+                <S.FilledIconButton
+                  type="button"
+                  onClick={() => saveFile(file)}
+                  title="Save"
+                  aria-label={`Save ${file.name}`}
+                >
+                  <Download />
+                </S.FilledIconButton>
+              )}
+              <S.IconButton
+                type="button"
+                onClick={() => dismissReadyFile(file.id)}
+                title={file.savedToDisk ? "Remove from list" : "Discard"}
+                aria-label={`${file.savedToDisk ? "Remove" : "Discard"} ${file.name}`}
+              >
+                <X />
+              </S.IconButton>
+              {file.previewUrl && (
+                <S.ReadyPreview
+                  type="button"
+                  onClick={() => setViewingId(file.id)}
+                  aria-label={`View ${file.name} full size`}
+                >
+                  <img
+                    src={file.previewUrl}
+                    alt={file.name}
+                    onError={() => dropPreview(file.id)}
+                  />
+                </S.ReadyPreview>
+              )}
+            </S.Card>
+          ))}
+
+          {sentFiles.map((file) => (
+            <S.Card key={file.id}>
+              <Upload aria-label="Sent" />
+              <S.CardBody>
+                <S.CardTitle title={file.name}>{file.name}</S.CardTitle>
+                <S.CardMeta>{formatFileSize(file.size)} · Sent</S.CardMeta>
+              </S.CardBody>
+              <S.IconButton
+                type="button"
+                onClick={() =>
+                  setSentFiles((prev) => prev.filter((f) => f.id !== file.id))
+                }
+                title="Remove from list"
+                aria-label={`Remove ${file.name}`}
+              >
+                <X />
+              </S.IconButton>
+            </S.Card>
+          ))}
+        </S.CardList>
+
+        <S.CardList aria-label="Text messages" aria-live="polite">
+          {messages.map((message) => (
+            <S.Card key={message.id}>
+              {message.direction === "send" ? (
+                <Upload aria-label="Sent text" />
+              ) : (
+                <Download aria-label="Received text" />
+              )}
+              <S.MessageText>{message.text}</S.MessageText>
+              <S.IconButton
+                type="button"
+                onClick={() => void copyMessage(message)}
+                title="Copy text"
+                aria-label="Copy text"
+                $success={copiedMessageId === message.id}
+              >
+                {copiedMessageId === message.id ? <Check /> : <Copy />}
+              </S.IconButton>
+              <S.IconButton
+                type="button"
+                onClick={() => dismissMessage(message.id)}
+                title="Remove"
+                aria-label="Remove message"
+              >
+                <X />
+              </S.IconButton>
+            </S.Card>
+          ))}
+        </S.CardList>
+
+        {empty && (
+          <S.Hint>
+            {!joinedChannel
+              ? "Type the code from your other device, or press + for a new channel."
+              : hasPeer
+                ? "Drop or paste files here, or press the send button."
+                : "Open this channel on another device to start."}
+          </S.Hint>
+        )}
 
         <S.Footer>
           <S.FooterLinks>
@@ -1927,6 +1774,82 @@ export const Home = memo(() => {
           </S.FooterLinks>
         </S.Footer>
       </S.MainContainer>
+
+      {joinedChannel && (
+        <S.BottomBar>
+          <S.Toolbar role="toolbar" aria-label="Channel">
+            <S.IconButton
+              type="button"
+              onClick={() => setShowQr(true)}
+              title="Show QR code"
+              aria-label="Show QR code"
+            >
+              <QrCode />
+            </S.IconButton>
+            <S.IconButton
+              type="button"
+              onClick={shareLink}
+              title="Share link"
+              aria-label="Share link"
+            >
+              <Share2 />
+            </S.IconButton>
+            <S.IconButton
+              type="button"
+              onClick={leaveChannel}
+              disabled={transferring}
+              title={transferring ? "Cancel the transfers to leave" : "Leave channel"}
+              aria-label="Leave channel"
+            >
+              <LogOut />
+            </S.IconButton>
+          </S.Toolbar>
+          <S.SendMenu ref={sendMenuRef}>
+            {sendMenuOpen && (
+              <S.SendMenuItems id="send-menu">
+                <S.SendMenuItem
+                  type="button"
+                  onClick={() => {
+                    setSendMenuOpen(false);
+                    if (readyToSend()) openFilePicker();
+                  }}
+                >
+                  <Paperclip aria-hidden="true" />
+                  Files
+                </S.SendMenuItem>
+                <S.SendMenuItem
+                  type="button"
+                  onClick={() => {
+                    setSendMenuOpen(false);
+                    if (readyToSend()) setShowText(true);
+                  }}
+                >
+                  <Type aria-hidden="true" />
+                  Text
+                </S.SendMenuItem>
+              </S.SendMenuItems>
+            )}
+            <S.SendFab
+              type="button"
+              onClick={() => setSendMenuOpen((open) => !open)}
+              aria-expanded={sendMenuOpen}
+              aria-controls="send-menu"
+              title={sendMenuOpen ? "Close" : "Send"}
+              aria-label={sendMenuOpen ? "Close" : "Send"}
+              $open={sendMenuOpen}
+            >
+              {sendMenuOpen ? <X /> : <Send />}
+            </S.SendFab>
+          </S.SendMenu>
+        </S.BottomBar>
+      )}
+
+      {isDragging && (
+        <S.DropOverlay aria-hidden="true">
+          <Upload size={32} />
+          Drop to send
+        </S.DropOverlay>
+      )}
 
       <input
         type="file"

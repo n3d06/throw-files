@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import styled, { keyframes } from "styled-components";
-import { Github, Moon, Sun } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import {
   currentTheme,
   onSystemThemeChange,
@@ -19,6 +19,9 @@ const spinIn = keyframes`
   from { opacity: 0; transform: rotate(-90deg) scale(0.6); }
   to { opacity: 1; transform: rotate(0) scale(1); }
 `;
+
+/** Where the home page puts its connection status, next to the logo. */
+export const STATUS_SLOT_ID = "header-status";
 
 export const Header = () => {
   const [theme, setThemeState] = useState<Theme>(currentTheme);
@@ -62,6 +65,7 @@ export const Header = () => {
           <span>Throw</span>Files
         </LogoText>
       </LogoLink>
+      <StatusSlot id={STATUS_SLOT_ID} />
       <NavActions aria-label="Main navigation">
         <NavButton
           type="button"
@@ -73,15 +77,6 @@ export const Header = () => {
             {theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}
           </ThemeIcon>
         </NavButton>
-        <NavAnchor
-          href="https://github.com/n3d06/throw-files"
-          target="_blank"
-          rel="noopener noreferrer"
-          title="View source on GitHub"
-          aria-label="View source on GitHub"
-        >
-          <Github size={20} />
-        </NavAnchor>
       </NavActions>
     </HeaderContainer>
   );
@@ -171,6 +166,13 @@ const LogoText = styled.span`
   }
 `;
 
+const StatusSlot = styled.div`
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  padding: 0 8px 0 4px;
+`;
+
 const NavActions = styled.nav`
   display: flex;
   align-items: center;
@@ -206,10 +208,6 @@ const navItemStyles = `
   &:active {
     background: color-mix(in srgb, var(--md-on-surface-variant) 10%, transparent);
   }
-`;
-
-const NavAnchor = styled.a`
-  ${navItemStyles}
 `;
 
 const NavButton = styled.button`

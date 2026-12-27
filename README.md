@@ -9,7 +9,7 @@ and send.
 
 ## How it works
 
-A file takes one of two paths, picked by the **Auto / P2P / Relay** switch:
+A file takes one of two paths, picked by the **Auto / P2P / Relay** switch (press the status next to the logo):
 
 - **Direct (P2P)**: the browsers connect over a **WebRTC DataChannel** and the
   file goes straight between them, **end-to-end encrypted** (DTLS). The Worker
@@ -38,8 +38,8 @@ A file takes one of two paths, picked by the **Auto / P2P / Relay** switch:
   connection state, and whether P2P works with the other devices.
 - **QR code**: show a QR for the channel link so another device can open it.
 - **Drag, drop or paste**, plus a copyable channel code and share link.
-- **Flat, minimal UI**: dashboard layout, no gradients, shadows or animations,
-  light and dark themes, keyboard navigable.
+- **Minimal UI**: the same layout as the Android app, light and dark themes,
+  keyboard navigable.
 
 ## Tech stack
 

@@ -4,7 +4,7 @@
 // Motion is decorative only: the global prefers-reduced-motion rule in
 // App.less collapses every animation and transition here to ~0ms.
 import styled, { css, keyframes } from "styled-components";
-import { Button, Input } from "../../components";
+import { Input } from "../../components";
 
 /** MD3 emphasized decelerate: things entering the screen. */
 const spring = "var(--md-ease-emphasized-decelerate)";
@@ -96,7 +96,6 @@ export const fadeUp = keyframes`
   to { opacity: 1; transform: translateY(0); }
 `;
 
-
 const popIn = keyframes`
   from { opacity: 0; transform: scale(0.6); }
   to { opacity: 1; transform: scale(1); }
@@ -113,14 +112,6 @@ const fadeIn = keyframes`
   to { opacity: 1; }
 `;
 
-const blink = keyframes`
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.25; }
-`;
-
-
-
-
 export const HomeComponent = styled.div`
   min-height: 100vh;
   min-height: 100dvh; /* avoids the mobile URL-bar gap */
@@ -131,196 +122,16 @@ export const HomeComponent = styled.div`
 export const MainContainer = styled.div`
   max-width: 640px;
   margin: 0 auto;
-  padding: 80px 16px 24px;
+  /* Room at the bottom so the toolbar and send button never cover the last item. */
+  padding: 80px 16px 112px;
 
   &:focus:not(:focus-visible) {
     outline: none;
   }
 
   @media (min-width: 600px) {
-    padding: 88px 24px 32px;
+    padding: 88px 24px 112px;
   }
-`;
-
-/* MD3 discourages wrapping the whole page in a card: the content sits straight
-   on the surface and each group gets its own container where it needs one. */
-export const Panel = styled.section`
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-`;
-
-export const PanelBody = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  flex: 1;
-  padding: 0;
-
-  /* The page fades in once as a whole (MD3 fade-through), not block by block. */
-  animation: ${fadeIn} 0.3s ${easeOut} both;
-`;
-
-/** Section heading: Title small in primary, like an MD3 list subheader. */
-export const SectionLabel = styled.h2`
-  ${type.titleSmall}
-  color: var(--md-primary);
-  margin: 0 4px 8px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-`;
-
-export const Section = styled.div`
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-`;
-
-export const StatusRow = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 16px;
-  padding: 12px 16px;
-  background: var(--md-surface-container);
-  border-radius: var(--md-shape-md);
-`;
-
-export const StatusLine = styled.div<{ $state: string }>`
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  ${type.labelLarge}
-  transition: color 0.3s;
-  color: ${(p) =>
-    p.$state === "open"
-      ? "var(--success)"
-      : p.$state === "failed"
-        ? "var(--accent-coral)"
-        : "var(--warning)"};
-
-  span {
-    flex: 1;
-    animation: ${fadeUp} 0.3s ${easeOut} both;
-  }
-`;
-
-/** Presence dot: steady while connected or failed, a slow blink while connecting. */
-export const LiveDot = styled.i<{ $state: string }>`
-  position: relative;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: currentColor;
-  flex-shrink: 0;
-
-  ${(p) =>
-    (p.$state === "connecting" || p.$state === "reconnecting") &&
-    css`
-      animation: ${blink} 1.1s ease-in-out infinite;
-    `}
-`;
-
-export const DeviceCount = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  ${type.bodyMedium}
-  color: var(--md-on-surface-variant);
-`;
-
-/** Result of the P2P check with the other devices on the channel. */
-export const ProbeLine = styled.div<{ $tone: "checking" | "ok" | "failed" }>`
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-basis: 100%;
-  ${type.bodyMedium}
-  color: ${(p) =>
-    p.$tone === "ok"
-      ? "var(--md-primary)"
-      : "var(--md-on-surface-variant)"};
-`;
-
-export const CountPop = styled.b`
-  display: inline-block;
-  font-weight: 500;
-  color: var(--md-on-surface);
-  animation: ${popIn} 0.3s ${spring} both;
-`;
-
-/** The channel is the page's hero: a filled card in primary-container. */
-export const ChannelBox = styled.div<{ $focused?: boolean }>`
-  background: var(--md-primary-container);
-  color: var(--md-on-primary-container);
-  border-radius: var(--md-shape-lg);
-  padding: 12px 12px 12px 24px;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  min-width: 0;
-
-  @media (max-width: 480px) {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-    padding: 16px;
-  }
-`;
-
-/** Headline medium (28/36), monospaced so the code reads unambiguously. */
-export const ChannelCode = styled.span`
-  font-family: var(--font-code);
-  font-size: 28px;
-  line-height: 36px;
-  font-weight: 500;
-  letter-spacing: 4px;
-  color: var(--md-on-primary-container);
-  flex: 1;
-  min-width: 0;
-  word-break: break-word;
-  text-align: left;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-
-  &::before {
-    content: "#";
-    font-family: var(--font-display);
-    font-size: 28px;
-    font-weight: 400;
-    letter-spacing: 0;
-    opacity: 0.6;
-  }
-
-  @media (max-width: 360px) {
-    font-size: 24px;
-    letter-spacing: 2px;
-  }
-`;
-
-export const ChannelChars = styled.span`
-  display: inline-block;
-  animation: ${fadeIn} 0.3s ${easeOut} both;
-`;
-
-
-export const ActionButtons = styled.div`
-  display: flex;
-  gap: 4px;
-  flex-shrink: 0;
-
-  @media (max-width: 480px) {
-    justify-content: flex-end;
-  }
-`;
-
-export const SwapIcon = styled.span`
-  display: flex;
-  animation: ${popIn} 0.35s ${spring} both;
 `;
 
 /**
@@ -345,69 +156,55 @@ export const IconButton = styled.button<{ $success?: boolean }>`
 
   ${stateLayer()}
 
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.38;
+  }
+
   svg {
     width: 20px;
     height: 20px;
   }
 `;
 
-/** MD3 filled tonal icon button. */
+/** Tonal icon button, in primary-container so it stands out on a card. */
 export const IconButtonSecondary = styled(IconButton)`
-  background: var(--md-secondary-container);
-  color: var(--md-on-secondary-container);
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
 
   &:hover:not(:disabled) {
     background-color: color-mix(
       in srgb,
-      var(--md-on-secondary-container) 8%,
-      var(--md-secondary-container)
+      var(--md-on-primary-container) 8%,
+      var(--md-primary-container)
     );
   }
 
   &:active:not(:disabled) {
     background-color: color-mix(
       in srgb,
-      var(--md-on-secondary-container) 10%,
-      var(--md-secondary-container)
+      var(--md-on-primary-container) 10%,
+      var(--md-primary-container)
     );
   }
 `;
 
-/** The regenerate button: the arrows turn a full lap on press. */
-export const RefreshButton = styled(IconButtonSecondary)`
-  svg {
-    transition: transform 0.45s ${spring};
+/** MD3 filled icon button: the card's main action. */
+export const FilledIconButton = styled(IconButton)`
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+
+  &:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--md-on-primary) 8%, var(--md-primary));
   }
 
-  &:active svg {
-    transform: rotate(180deg);
+  &:active:not(:disabled) {
+    background-color: color-mix(in srgb, var(--md-on-primary) 10%, var(--md-primary));
   }
 `;
 
-export const InputWrapper = styled.div`
-  flex: 1;
-`;
-
-export const JoinSection = styled.div`
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  margin-bottom: 0;
-
-  @media (max-width: 600px) {
-    flex-wrap: wrap;
-
-    ${InputWrapper} {
-      width: 100%;
-      flex: none;
-    }
-
-    > button,
-    > div {
-      flex: 1;
-      min-width: 0;
-    }
-  }
+export const OutlinedIconButton = styled(IconButton)`
+  box-shadow: inset 0 0 0 1px var(--md-outline);
 `;
 
 /** MD3 outlined text field, 56dp tall. */
@@ -425,84 +222,6 @@ export const StyledInput = styled(Input)`
     text-transform: none;
     font-weight: 400;
   }
-`;
-
-export const TransferList = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-`;
-
-/** MD3 filled card: the tonal surface does the separating, no border. */
-const filledCard = css`
-  background: var(--md-surface-container-high);
-  border-radius: var(--md-shape-md);
-`;
-
-export const TransferItem = styled.div`
-  animation: ${slideIn} 0.4s ${spring} both;
-  ${filledCard}
-  padding: 12px 8px 16px 16px;
-`;
-
-export const TransferItemHeader = styled.div`
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-`;
-
-export const FileNameWrapper = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  flex: 1;
-`;
-
-export const FileIconWrapper = styled.div<{ $receiving?: boolean }>`
-  color: ${(p) =>
-    p.$receiving ? "var(--md-primary)" : "var(--md-on-surface-variant)"};
-  flex-shrink: 0;
-  display: flex;
-  animation: ${popIn} 0.3s ${spring} 0.1s both;
-`;
-
-export const FileNameText = styled.span`
-  ${type.titleMedium}
-  color: var(--md-on-surface);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-`;
-
-/** Small label in tertiary-container. */
-export const ZipBadge = styled.span`
-  ${type.labelSmall}
-  color: var(--md-on-tertiary-container);
-  background: var(--md-tertiary-container);
-  padding: 0 6px;
-  border-radius: var(--md-shape-xs);
-  flex-shrink: 0;
-  animation: ${popIn} 0.3s ${spring} 0.2s both;
-`;
-
-export const TransferStatus = styled.span<{ $receiving?: boolean }>`
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  ${type.labelMedium}
-  color: var(--md-on-surface-variant);
-`;
-
-export const StatusDot = styled.span<{ $receiving?: boolean }>`
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: ${(p) =>
-    p.$receiving ? "var(--md-primary)" : "var(--md-on-surface-variant)"};
-  animation: ${blink} 1s ease-in-out infinite;
 `;
 
 /** MD3 linear progress indicator: 4dp, rounded, secondary-container track. */
@@ -523,25 +242,6 @@ export const ProgressFill = styled.div`
   background: var(--md-primary);
   border-radius: var(--md-shape-full);
 `;
-
-export const ProgressInfo = styled.div`
-  display: flex;
-  justify-content: space-between;
-  margin-right: 8px;
-  ${type.labelMedium}
-`;
-
-export const ProgressPercent = styled.span`
-  color: var(--md-on-surface);
-  font-variant-numeric: tabular-nums;
-`;
-
-export const ProgressSize = styled.span`
-  color: var(--md-on-surface-variant);
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-`;
-
 
 // ── Transfer mode ───────────────────────────────────────────────────────────
 
@@ -611,201 +311,13 @@ export const ModeHint = styled.p`
   margin: 0 16px;
 `;
 
-/** Which path a transfer took: tertiary for P2P, neutral for the relay. */
-export const PathBadge = styled.span<{ $p2p: boolean }>`
-  ${type.labelSmall}
-  padding: 0 6px;
-  border-radius: var(--md-shape-xs);
-  flex-shrink: 0;
-  background: ${(p) =>
-    p.$p2p ? "var(--md-primary-container)" : "var(--md-surface-container-highest)"};
-  color: ${(p) =>
-    p.$p2p ? "var(--md-on-primary-container)" : "var(--md-on-surface-variant)"};
-`;
-
-/** One card for sending, File and Text behind tabs, so only one shows. */
-export const SendCard = styled.section`
-  background: var(--md-surface-container-low);
-  border-radius: var(--md-shape-lg);
-  padding: 0 16px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-`;
-
-/** MD3 secondary tabs: they switch content inside this card, not the page. */
-export const SendTabs = styled.div`
-  display: flex;
-  margin: 0 -16px;
-  border-bottom: 1px solid var(--md-outline-variant);
-`;
-
-export const SendTab = styled.button<{ $active: boolean }>`
-  ${type.titleSmall}
-  position: relative;
-  flex: 1;
-  height: 48px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  color: ${(p) =>
-    p.$active ? "var(--md-on-surface)" : "var(--md-on-surface-variant)"};
-  transition:
-    color 0.2s ${easeOut},
-    background-color 0.15s ${easeOut};
-  ${stateLayer("var(--md-on-surface)")}
-
-  &:first-child {
-    border-top-left-radius: var(--md-shape-lg);
-  }
-  &:last-child {
-    border-top-right-radius: var(--md-shape-lg);
-  }
-
-  /* Secondary-tab indicator: 2dp, the full width of the tab. */
-  &::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: -1px;
-    height: 2px;
-    background: var(--md-primary);
-    transform: scaleX(${(p) => (p.$active ? 1 : 0)});
-    transition: transform 0.3s ${spring};
-  }
-
-  &:focus-visible {
-    outline-offset: -3px;
-  }
-`;
-
-/**
- * Both tab panels sit in the same grid cell, so the card is always as tall as
- * the taller one and switching tabs never makes it jump. The inactive panel is
- * hidden with visibility, which also drops it from the tab order and the
- * accessibility tree.
- */
-export const SendPanels = styled.div`
-  display: grid;
-
-  > * {
-    grid-area: 1 / 1;
-    min-width: 0;
-  }
-`;
-
-const tabPanel = css<{ $inactive?: boolean }>`
-  visibility: ${(p) => (p.$inactive ? "hidden" : "visible")};
-  ${(p) =>
-    !p.$inactive &&
-    css`
-      animation: ${fadeUp} 0.25s ${spring} both;
-    `}
-`;
-
-/** Drop zone: an outlined card whose outline is dashed to invite a drop. */
-export const FileSection = styled.div<{ $dragging?: boolean; $inactive?: boolean }>`
-  ${tabPanel}
-  transition:
-    background-color 0.2s ${easeOut},
-    border-color 0.2s ${easeOut};
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  flex: 1;
-  justify-content: center;
-  min-height: 168px;
-  padding: 24px 16px;
-  background: var(--md-surface-container-low);
-  border: 1px dashed var(--md-outline);
-  border-radius: var(--md-shape-lg);
-
-  ${(p) =>
-    p.$dragging &&
-    css`
-      background: color-mix(in srgb, var(--md-primary) 16%, var(--md-surface-container-low));
-      border: 2px solid var(--md-primary);
-      padding: 23px 15px;
-    `}
-`;
-
-/** Text button sized for an inline action. */
-export const BannerAction = styled.button`
-  ${touchTarget}
-  ${type.labelLarge}
-  ${stateLayer()}
-  transition: background-color 0.15s ${easeOut};
-  border-radius: var(--md-shape-full);
-  background: transparent;
-  border: none;
-  height: 32px;
-  padding: 0 12px;
-  color: var(--md-primary);
-  cursor: pointer;
-`;
-
-/** Standard icon button for dismiss/cancel. */
-export const CancelButton = styled.button`
-  ${touchTarget}
-  ${stateLayer()}
-  transition: background-color 0.15s ${easeOut};
-  border-radius: var(--md-shape-full);
-  background: transparent;
-  border: none;
-  width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  cursor: pointer;
-  color: var(--md-on-surface-variant);
-
-  svg {
-    width: 20px;
-    height: 20px;
-  }
-`;
-
-export const ReadyList = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-`;
-
-export const ReadyItem = styled.div`
-  animation: ${slideIn} 0.4s ${spring} both;
-  ${filledCard}
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  padding: 8px 8px 8px 16px;
-  min-height: 56px;
-
-  @media (max-width: 480px) {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-    padding: 12px 8px 8px 16px;
-  }
-`;
-
-/** Thumbnail across the top of a received image's card; opens the viewer. */
+/** Preview across the bottom of a received image's card; opens the viewer. */
 export const ReadyPreview = styled.button`
-  /* Full card width, with an even 8px inset: the card pads 16px left, 8px right. */
-  flex-basis: calc(100% + 8px);
-  order: -1;
+  /* A row of its own, evenly inset: the card pads 16px left, 12px right. */
+  flex-basis: calc(100% + 4px);
   display: flex;
   justify-content: center;
-  margin: 0 0 0 -8px;
+  margin: 0 0 0 -4px;
   padding: 0;
   border: none;
   border-radius: var(--md-shape-sm);
@@ -828,10 +340,6 @@ export const ReadyPreview = styled.button`
     transform: scale(1.02);
   }
 
-  /* The card stacks vertically on phones, where flex-basis would be a height. */
-  @media (max-width: 480px) {
-    flex-basis: auto;
-  }
 `;
 
 export const ImageViewer = styled.figure`
@@ -855,67 +363,7 @@ export const ImageViewerMeta = styled.figcaption`
   color: var(--md-on-surface-variant);
 `;
 
-export const ReadyActions = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  flex-shrink: 0;
-`;
-
-export const ReadySize = styled.span`
-  ${type.bodySmall}
-  color: var(--md-on-surface-variant);
-  margin-right: 4px;
-`;
-
-/** Shown instead of Save once a file is already written to disk. */
-export const SavedLabel = styled.span`
-  ${type.labelLarge}
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 4px;
-  color: var(--md-success);
-`;
-
-// ── Incoming offer dialog ───────────────────────────────────────────────────
-
-export const OfferBody = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-`;
-
-export const OfferFile = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  padding: 12px 16px;
-  border-radius: var(--md-shape-md);
-  background: var(--md-surface-container-highest);
-
-  ${ReadySize} {
-    margin-left: auto;
-    flex-shrink: 0;
-  }
-`;
-
-export const OfferQueue = styled.p`
-  ${type.bodySmall}
-  color: var(--md-on-surface-variant);
-`;
-
-// ── Text snippets ───────────────────────────────────────────────────────────
-
-export const TextComposer = styled.div<{ $inactive?: boolean }>`
-  ${tabPanel}
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-`;
+// ── Text fields ────────────────────────────────────────────────────────────
 
 /**
  * MD3 outlined text field label. The <label> follows its input/textarea; it
@@ -1021,13 +469,6 @@ export const TextArea = styled.textarea`
   }
 `;
 
-export const TextComposerFooter = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-`;
-
 /** Supporting text under the field (Body small). */
 export const TextHint = styled.span<{ $over?: boolean }>`
   ${type.bodySmall}
@@ -1037,130 +478,322 @@ export const TextHint = styled.span<{ $over?: boolean }>`
   font-variant-numeric: tabular-nums;
 `;
 
-export const MessageList = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-`;
-
-/** Received snippets sit on a neutral card, your own on secondary-container. */
-export const MessageItem = styled.div<{ $mine: boolean }>`
-  animation: ${slideIn} 0.4s ${spring} both;
-  display: flex;
-  align-items: flex-start;
-  gap: 4px;
-  padding: 12px 8px 12px 16px;
-  border-radius: var(--md-shape-md);
-  background: ${(p) =>
-    p.$mine
-      ? "var(--md-secondary-container)"
-      : "var(--md-surface-container-high)"};
-  color: ${(p) =>
-    p.$mine ? "var(--md-on-secondary-container)" : "var(--md-on-surface)"};
-
-  ${CancelButton} {
-    color: inherit;
-  }
-`;
-
-export const MessageBody = styled.div`
-  flex: 1;
-  min-width: 0;
-  padding-top: 2px;
-`;
-
-export const MessageMeta = styled.div`
-  ${type.labelMedium}
-  opacity: 0.8;
-  margin-bottom: 4px;
-`;
-
-export const MessageText = styled.div`
-  ${type.bodyLarge}
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  max-height: 200px;
-  overflow-y: auto;
-`;
-
 const spin = keyframes`
   to { transform: rotate(360deg); }
 `;
 
-/** MD3 indeterminate circular progress indicator: 48dp, 4dp track. */
-export const CircularProgress = styled.div`
-  width: 48px;
-  height: 48px;
+/** MD3 two-line-ish list item: 56dp, leading avatar, state layer on hover. */
+
+// ── Layout shared with the Android app: status pill, cards, bottom bar ──────
+
+export type StatusTone = "idle" | "busy" | "p2p" | "relay" | "error";
+
+const TONE_COLOR: Record<StatusTone, string> = {
+  idle: "var(--md-outline)",
+  busy: "var(--md-primary)",
+  p2p: "var(--md-success)",
+  relay: "var(--md-warning)",
+  error: "var(--md-error)",
+};
+
+/** Connection and P2P state: a coloured dot and one word. */
+export const StatusPill = styled.button`
+  ${touchTarget}
+  ${type.labelMedium}
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 12px 0 10px;
+  border: none;
+  border-radius: var(--md-shape-full);
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--md-surface-container-highest);
+  }
+
+  > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  svg {
+    flex-shrink: 0;
+  }
+`;
+
+export const StatusDot = styled.i<{ $tone: StatusTone }>`
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
   border-radius: 50%;
-  border: 4px solid var(--md-secondary-container);
+  background: ${(p) => TONE_COLOR[p.$tone]};
+`;
+
+const card = css`
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  border-radius: var(--md-shape-lg);
+`;
+
+/** On a channel, the whole card copies the code. */
+export const ChannelCard = styled.button`
+  ${card}
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 16px;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.15s ${easeOut};
+
+  &:hover {
+    background: var(--md-surface-container-highest);
+  }
+`;
+
+/** Monospaced so the code reads unambiguously. */
+export const ChannelCode = styled.span`
+  flex: 1;
+  font-family: var(--font-code);
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 500;
+  letter-spacing: 1px;
+  animation: ${fadeIn} 0.3s ${easeOut} both;
+`;
+
+export const Copied = styled.span`
+  display: flex;
+  color: var(--md-primary);
+  animation: ${popIn} 0.3s ${spring} both;
+`;
+
+export const DeviceCount = styled.span`
+  ${type.titleMedium}
+  display: flex;
+  align-items: center;
+  gap: 4px;
+`;
+
+export const JoinCard = styled.div`
+  ${card}
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+
+  > :first-child {
+    flex: 1;
+  }
+
+  input {
+    padding-right: 56px;
+  }
+`;
+
+/** The arrow inside the code field. */
+export const JoinButton = styled(IconButton)`
+  position: absolute;
+  top: 8px;
+  right: 8px;
+`;
+
+export const CardList = styled.section`
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  &:not(:empty) {
+    margin-top: 12px;
+  }
+`;
+
+export const Card = styled.div`
+  ${card}
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 12px 12px 16px;
+  min-height: 72px;
+  animation: ${slideIn} 0.4s ${spring} both;
+
+  > svg {
+    width: 24px;
+    height: 24px;
+    margin-right: 4px;
+    flex-shrink: 0;
+    color: var(--md-on-surface-variant);
+  }
+`;
+
+export const CardBody = styled.div`
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+`;
+
+export const CardTitle = styled.span`
+  ${type.titleMedium}
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+`;
+
+export const CardMeta = styled.span`
+  ${type.bodySmall}
+  color: var(--md-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+`;
+
+export const MessageText = styled.div`
+  ${type.bodyLarge}
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 288px;
+  overflow-y: auto;
+`;
+
+export const SaveAll = styled.div`
+  display: flex;
+  justify-content: flex-end;
+`;
+
+/** Waiting for an answer or the first byte. */
+export const CircularProgress = styled.div`
+  width: 24px;
+  height: 24px;
+  margin-right: 4px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 3px solid var(--md-secondary-container);
   border-top-color: var(--md-primary);
   animation: ${spin} 1s linear infinite;
 `;
 
-export const SendButtonWrapper = styled.div`
-  text-align: center;
-`;
-
-/** The drop zone's action: an MD3 filled button (a FAB belongs on the screen
-    edge, not inside a card). Full width on phones. */
-export const SendButton = styled(Button)`
-  @media (max-width: 480px) {
-    width: 100%;
-  }
-`;
-
-export const PasteHint = styled.p`
-  margin-top: 16px;
+export const Hint = styled.p`
   ${type.bodyMedium}
+  margin: 24px 16px 0;
+  text-align: center;
   color: var(--md-on-surface-variant);
 `;
 
-export const PasteText = styled.span`
-  color: var(--md-primary);
-  font-weight: 500;
+/** Toolbar left, send button right, floating at the bottom of the column. */
+export const BottomBar = styled.div`
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 900;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  width: min(592px, calc(100% - 32px));
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
 `;
 
-/** MD3 two-line-ish list item: 56dp, leading avatar, state layer on hover. */
-
-
-/** Tonal avatar colours: received in primary, sent in secondary. */
-const directionBadge = (type: "sent" | "received") => css`
-  background: ${type === "sent"
-    ? "var(--md-secondary-container)"
-    : "var(--md-primary-container)"};
-  color: ${type === "sent"
-    ? "var(--md-on-secondary-container)"
-    : "var(--md-on-primary-container)"};
-`;
-
-
-
-
-
-const typeTag = css`
-  ${type.labelSmall}
-  padding: 0 6px;
-  border-radius: var(--md-shape-xs);
-`;
-
-
-/** MD3 outlined button, full width. */
-export const ViewAllButton = styled.button`
-  ${touchTarget}
-  ${type.labelLarge}
-  ${stateLayer("var(--md-primary)")}
-  transition: background-color 0.15s ${easeOut};
+export const Toolbar = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 56px;
+  padding: 0 12px;
   border-radius: var(--md-shape-full);
-  background: transparent;
-  border: 1px solid var(--md-outline);
-  height: 40px;
-  width: 100%;
-  color: var(--md-primary);
+  background: var(--md-surface-container-highest);
+  color: var(--md-on-surface);
+  box-shadow: var(--md-elevation-3);
+`;
+
+export const SendMenu = styled.div`
+  position: relative;
+`;
+
+export const SendMenuItems = styled.div`
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+`;
+
+export const SendMenuItem = styled.button`
+  ${type.titleMedium}
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 56px;
+  padding: 0 24px 0 20px;
+  border: none;
+  border-radius: var(--md-shape-full);
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  box-shadow: var(--md-elevation-2);
   cursor: pointer;
-  display: inline-flex;
+  animation: ${slideIn} 0.25s ${spring} both;
+
+  &:hover {
+    background: color-mix(
+      in srgb,
+      var(--md-on-primary-container) 8%,
+      var(--md-primary-container)
+    );
+  }
+`;
+
+/** Square with round corners when closed, a full circle while the menu is open. */
+export const SendFab = styled.button<{ $open: boolean }>`
+  display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  width: 56px;
+  height: 56px;
+  border: none;
+  border-radius: ${(p) => (p.$open ? "28px" : "16px")};
+  background: ${(p) =>
+    p.$open ? "var(--md-primary)" : "var(--md-primary-container)"};
+  color: ${(p) =>
+    p.$open ? "var(--md-on-primary)" : "var(--md-on-primary-container)"};
+  box-shadow: var(--md-elevation-3);
+  cursor: pointer;
+  transition:
+    border-radius 0.3s ${spring},
+    background-color 0.2s ${easeOut};
+`;
+
+/** Covers the page while a file is dragged over it. */
+export const DropOverlay = styled.div`
+  ${type.titleMedium}
+  position: fixed;
+  inset: 12px;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border: 2px dashed var(--md-primary);
+  border-radius: var(--md-shape-xl);
+  background: color-mix(in srgb, var(--md-primary-container) 90%, transparent);
+  color: var(--md-on-primary-container);
+  pointer-events: none;
 `;
 
 export const Footer = styled.div`
@@ -1195,177 +828,19 @@ export const FooterLink = styled.a`
 `;
 
 // Modal Components
-export const ModalTitle = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 12px;
-`;
-
-export const HistoryWrapper = styled.div`
-  display: flex;
-  align-items: center;
-  color: var(--md-secondary);
-`;
-
-/** MD3 large badge: 16dp, error colours. */
-export const CountBadge = styled.span`
-  background: var(--md-error);
-  color: var(--md-on-error);
-  ${type.labelSmall}
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: var(--md-shape-full);
-  text-align: center;
-  animation: ${popIn} 0.3s ${spring} 0.15s both;
-`;
 
 export const ModalFooter = styled.div`
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: 8px;
-`;
-
-/** All / Sent / Received narrow one list, so they are MD3 filter chips. */
-export const TabBar = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 16px;
-`;
-
-export const TabButton = styled.button<{ $active: boolean }>`
-  ${touchTarget}
-  ${type.labelLarge}
-  transition: background-color 0.15s ${easeOut}, box-shadow 0.15s ${easeOut};
-  height: 32px;
-  padding: 0 16px;
-  border: none;
-  border-radius: var(--md-shape-sm);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background: ${(p) =>
-    p.$active ? "var(--md-secondary-container)" : "transparent"};
-  color: ${(p) =>
-    p.$active
-      ? "var(--md-on-secondary-container)"
-      : "var(--md-on-surface-variant)"};
-  box-shadow: ${(p) =>
-    p.$active ? "none" : "inset 0 0 0 1px var(--md-outline-variant)"};
-
-  &:hover {
-    background-color: ${(p) =>
-      p.$active
-        ? "color-mix(in srgb, var(--md-on-secondary-container) 8%, var(--md-secondary-container))"
-        : "color-mix(in srgb, var(--md-on-surface-variant) 8%, transparent)"};
-  }
-`;
-
-export const TabCount = styled.span<{ $active: boolean }>`
-  ${type.labelMedium}
-  opacity: 0.8;
-`;
-
-export const EmptyState = styled.div`
-  text-align: center;
-  padding: 32px 16px;
-  animation: ${fadeUp} 0.4s ${spring} both;
-`;
-
-export const EmptyIconWrapper = styled.div`
-  width: 64px;
-  height: 64px;
-  margin: 0 auto 16px;
-  background: var(--md-surface-container-highest);
-  border-radius: var(--md-shape-lg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--md-on-surface-variant);
-`;
-
-export const EmptyTitle = styled.div`
-  ${type.titleMedium}
-  color: var(--md-on-surface);
-  margin-bottom: 4px;
-`;
-
-export const EmptySubtitle = styled.div`
-  ${type.bodyMedium}
-  color: var(--md-on-surface-variant);
-`;
-
-export const HistoryList = styled.div`
-  max-height: 480px;
-  overflow-y: auto;
-  margin: 0 -8px;
-`;
-
-export const HistoryItem = styled.div`
-  animation: ${slideIn} 0.35s ${spring} both;
-  display: grid;
-  grid-template-columns: 1fr auto auto;
-  gap: 12px;
-  align-items: center;
-  min-height: 56px;
-  padding: 8px;
-  border-radius: var(--md-shape-md);
-  transition: background-color 0.15s ${easeOut};
-  ${stateLayer("var(--md-on-surface)")}
-
-  ${Array.from({ length: 10 }, (_, i) => i + 2)
-    .map((n) => `&:nth-child(${n}) { animation-delay: ${(n - 1) * 0.035}s; }`)
-    .join("\n")}
-`;
-
-export const HistoryItemLeft = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-`;
-
-export const StatusBadge = styled.span<{ $type: "sent" | "received" }>`
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  ${(p) => directionBadge(p.$type)}
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-`;
-
-export const HistoryItemRight = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 12px;
-`;
-
-export const MetaText = styled.span`
-  ${type.labelSmall}
-  color: var(--md-on-surface-variant);
-`;
-
-export const TypeBadge = styled.span<{ $type: "sent" | "received" }>`
-  ${typeTag}
-  ${(p) => directionBadge(p.$type)}
-`;
-
-export const FileSizeText = styled.span`
-  ${type.bodySmall}
-  min-width: 56px;
-  text-align: right;
-  color: var(--md-on-surface-variant);
 `;
 
 // MD3 snackbar: inverse surface, 4dp corners, level 3, one at a time.
 export const SnackbarHost = styled.div`
   position: fixed;
   left: 50%;
-  bottom: 24px;
+  bottom: calc(96px + env(safe-area-inset-bottom)); /* above the toolbar */
   transform: translateX(-50%);
   z-index: 9999;
   width: min(560px, calc(100vw - 32px));
