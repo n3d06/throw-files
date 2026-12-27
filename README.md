@@ -38,7 +38,7 @@ A file takes one of two paths, picked by the **Auto / P2P / Relay** switch (pres
   connection state, and whether P2P works with the other devices.
 - **QR code**: show a QR for the channel link so another device can open it.
 - **Drag, drop or paste**, plus a copyable channel code and share link.
-- **Minimal UI**: close to the Android app, light and dark themes,
+- **Minimal UI**: a flat Win32 look, light and dark themes,
   keyboard navigable.
 
 ## Tech stack

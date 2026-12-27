@@ -74,56 +74,38 @@ const IconWrapper = styled.span`
 type Size = "small" | "middle" | "large";
 type Variant = ButtonProps["variant"];
 
-// MD3 common buttons: 40dp tall, fully rounded, Label large (14/20, 500).
+// Win32 push buttons: flat grey face, 1px border, blue when hot.
 const sizeStyles: Record<Size, ReturnType<typeof css>> = {
   small: css`
+    padding: 0 12px;
+    height: 26px;
+  `,
+  middle: css`
     padding: 0 16px;
     height: 32px;
   `,
-  middle: css`
+  large: css`
     padding: 0 24px;
     height: 40px;
   `,
-  large: css`
-    padding: 0 28px;
-    height: 48px;
-    font-size: 16px;
-    line-height: 24px;
-  `,
 };
 
-/**
- * variant → MD3 button type:
- * primary = filled, secondary = filled tonal, tertiary = outlined,
- * text = text, danger/success = filled in the error/success role.
- */
 const variantStyles: Record<NonNullable<Variant>, ReturnType<typeof css>> = {
+  /* The default button: a 2px blue frame. */
   primary: css`
-    background: var(--md-primary);
-    color: var(--md-on-primary);
+    box-shadow: inset 0 0 0 2px var(--btn-hot);
   `,
-  secondary: css`
-    background: var(--md-secondary-container);
-    color: var(--md-on-secondary-container);
-  `,
+  secondary: css``,
   danger: css`
-    background: var(--md-error);
-    color: var(--md-on-error);
+    color: var(--md-error);
   `,
   success: css`
-    background: var(--md-success);
-    color: var(--md-on-success);
+    color: var(--md-success);
   `,
-  tertiary: css`
-    background: transparent;
-    color: var(--md-primary);
-    box-shadow: inset 0 0 0 1px var(--md-outline);
-  `,
+  tertiary: css``,
   text: css`
     background: transparent;
-    color: var(--md-primary);
-    padding-left: 12px;
-    padding-right: 12px;
+    box-shadow: none;
   `,
 };
 
@@ -134,78 +116,49 @@ const Btn = styled.button<{
   $animate?: boolean;
 }>`
   position: relative;
-  isolation: isolate;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  cursor: pointer;
+  cursor: default;
   white-space: nowrap;
-  box-sizing: border-box;
   border: none;
-  border-radius: var(--md-shape-full);
   font-size: 14px;
   line-height: 20px;
-  font-weight: 500;
-  letter-spacing: 0.1px;
-  transition: box-shadow 0.2s var(--md-ease-standard);
+  background: var(--btn-face);
+  color: var(--md-on-surface);
+  box-shadow: inset 0 0 0 1px var(--btn-border);
 
   ${(p) => sizeStyles[p.$size]}
   ${(p) => variantStyles[p.$variant]}
 
-  /* State layer: the content colour at 8% (hover) / 10% (pressed, focus). */
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    background: currentColor;
-    opacity: 0;
-    transition: opacity 0.15s var(--md-ease-standard);
-    pointer-events: none;
+  /* 48px touch target even though the button is drawn smaller. */
+  @media (pointer: coarse) {
+    &::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 48px);
+      height: max(100%, 48px);
+      transform: translate(-50%, -50%);
+    }
   }
 
-  /* MD3 minimum touch target: 48dp even when the button is drawn smaller. */
-  &::after {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: max(100%, 48px);
-    height: max(100%, 48px);
-    transform: translate(-50%, -50%);
+  &:hover:not(:disabled) {
+    background: var(--btn-hover);
+    box-shadow: inset 0 0 0 1px var(--btn-hot);
   }
 
-  &:hover:not(:disabled)::before {
-    opacity: 0.08;
+  &:active:not(:disabled) {
+    background: var(--btn-press);
+    box-shadow: inset 0 0 0 1px var(--btn-hot);
   }
-
-  &:focus-visible::before,
-  &:active:not(:disabled)::before {
-    opacity: 0.1;
-  }
-
-  /* Filled buttons lift to level 1 on hover. */
-  ${(p) =>
-    ["primary", "danger", "success"].includes(p.$variant) &&
-    css`
-      &:hover:not(:disabled) {
-        box-shadow: var(--md-elevation-1);
-      }
-    `}
 
   &:disabled {
-    cursor: not-allowed;
-    color: color-mix(in srgb, var(--md-on-surface) 38%, transparent);
-    background: ${(p) =>
-      p.$variant === "text"
-        ? "transparent"
-        : "color-mix(in srgb, var(--md-on-surface) 12%, transparent)"};
-    box-shadow: ${(p) =>
-      p.$variant === "tertiary"
-        ? "inset 0 0 0 1px color-mix(in srgb, var(--md-on-surface) 12%, transparent)"
-        : "none"};
+    color: color-mix(in srgb, var(--md-on-surface) 40%, transparent);
+    background: var(--md-surface-container);
+    box-shadow: inset 0 0 0 1px var(--md-outline-variant);
   }
 
   ${(p) =>

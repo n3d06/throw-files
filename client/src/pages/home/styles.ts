@@ -11,13 +11,14 @@ const spring = "var(--md-ease-emphasized-decelerate)";
 /** MD3 standard easing: state changes on things already on screen. */
 const easeOut = "var(--md-ease-standard)";
 
-/** MD3 state layer: `color` at hover (8%) / pressed (10%) opacity. */
-const stateLayer = (color = "currentColor") => css`
+/** Hot and pressed states of a flat button. */
+const hot = css`
   &:hover:not(:disabled) {
-    background-color: color-mix(in srgb, ${color} 8%, transparent);
+    background: var(--btn-hover);
+    box-shadow: inset 0 0 0 1px var(--btn-hot);
   }
   &:active:not(:disabled) {
-    background-color: color-mix(in srgb, ${color} 10%, transparent);
+    background: var(--btn-press);
   }
 `;
 
@@ -42,52 +43,44 @@ export const touchTarget = css`
 /** Type scale roles used on this page. */
 const type = {
   titleMedium: css`
-    font-size: 16px;
-    line-height: 24px;
-    font-weight: 500;
-    letter-spacing: 0.15px;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 400;
   `,
   titleSmall: css`
     font-size: 14px;
     line-height: 20px;
-    font-weight: 500;
-    letter-spacing: 0.1px;
+    font-weight: 400;
   `,
   bodyLarge: css`
-    font-size: 16px;
-    line-height: 24px;
+    font-size: 14px;
+    line-height: 20px;
     font-weight: 400;
-    letter-spacing: 0.5px;
   `,
   bodyMedium: css`
     font-size: 14px;
     line-height: 20px;
     font-weight: 400;
-    letter-spacing: 0.25px;
   `,
   bodySmall: css`
     font-size: 12px;
     line-height: 16px;
     font-weight: 400;
-    letter-spacing: 0.4px;
   `,
   labelLarge: css`
     font-size: 14px;
     line-height: 20px;
-    font-weight: 500;
-    letter-spacing: 0.1px;
+    font-weight: 400;
   `,
   labelMedium: css`
     font-size: 12px;
     line-height: 16px;
-    font-weight: 500;
-    letter-spacing: 0.5px;
+    font-weight: 400;
   `,
   labelSmall: css`
     font-size: 11px;
     line-height: 16px;
-    font-weight: 500;
-    letter-spacing: 0.5px;
+    font-weight: 400;
   `,
 };
 
@@ -99,12 +92,6 @@ export const fadeUp = keyframes`
 const popIn = keyframes`
   from { opacity: 0; transform: scale(0.6); }
   to { opacity: 1; transform: scale(1); }
-`;
-
-/** New list items: a short fade with a small rise (MD3 enter). */
-const slideIn = keyframes`
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
 `;
 
 const fadeIn = keyframes`
@@ -123,14 +110,14 @@ export const MainContainer = styled.div`
   max-width: 640px;
   margin: 0 auto;
   /* Room at the bottom so the toolbar and send button never cover the last item. */
-  padding: 80px 16px 112px;
+  padding: 64px 16px 112px;
 
   &:focus:not(:focus-visible) {
     outline: none;
   }
 
   @media (min-width: 600px) {
-    padding: 88px 24px 112px;
+    padding: 72px 24px 112px;
   }
 
   @media (min-width: 768px) {
@@ -138,27 +125,21 @@ export const MainContainer = styled.div`
   }
 `;
 
-/**
- * MD3 standard icon button: 40dp, round, inherits its container's content
- * colour. A tick (`$success`) swaps in after a copy.
- */
+/** Toolbar-style icon button: no frame until hot. A tick swaps in after a copy. */
 export const IconButton = styled.button<{ $success?: boolean }>`
   ${touchTarget}
-  transition: background-color 0.15s ${easeOut}, color 0.15s ${easeOut};
-  border-radius: var(--md-shape-full);
   background: transparent;
   border: none;
   color: ${(p) => (p.$success ? "var(--md-primary)" : "inherit")};
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   flex-shrink: 0;
   margin: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
 
-  ${stateLayer()}
+  ${hot}
 
   &:disabled {
     cursor: not-allowed;
@@ -166,57 +147,28 @@ export const IconButton = styled.button<{ $success?: boolean }>`
   }
 
   svg {
-    width: 20px;
-    height: 20px;
+    width: 18px;
+    height: 18px;
   }
 `;
 
-/** Tonal icon button, in primary-container so it stands out on a card. */
+/** Icon button with a push button's face and frame. */
 export const IconButtonSecondary = styled(IconButton)`
-  background: var(--md-primary-container);
-  color: var(--md-on-primary-container);
-
-  &:hover:not(:disabled) {
-    background-color: color-mix(
-      in srgb,
-      var(--md-on-primary-container) 8%,
-      var(--md-primary-container)
-    );
-  }
-
-  &:active:not(:disabled) {
-    background-color: color-mix(
-      in srgb,
-      var(--md-on-primary-container) 10%,
-      var(--md-primary-container)
-    );
-  }
+  background: var(--btn-face);
+  box-shadow: inset 0 0 0 1px var(--btn-border);
 `;
 
-/** MD3 filled icon button: the card's main action. */
-export const FilledIconButton = styled(IconButton)`
-  background: var(--md-primary);
-  color: var(--md-on-primary);
-
-  &:hover:not(:disabled) {
-    background-color: color-mix(in srgb, var(--md-on-primary) 8%, var(--md-primary));
-  }
-
-  &:active:not(:disabled) {
-    background-color: color-mix(in srgb, var(--md-on-primary) 10%, var(--md-primary));
-  }
+/** The row's default action: a 2px blue frame. */
+export const FilledIconButton = styled(IconButtonSecondary)`
+  box-shadow: inset 0 0 0 2px var(--btn-hot);
 `;
 
-export const OutlinedIconButton = styled(IconButton)`
-  box-shadow: inset 0 0 0 1px var(--md-outline);
-`;
-
-/** MD3 outlined text field, 56dp tall. */
+/** The channel code edit box. */
 export const StyledInput = styled(Input)`
-  height: 56px;
+  height: 32px;
   font-family: var(--font-code);
   font-size: 16px;
-  letter-spacing: 3px;
+  letter-spacing: 2px;
   text-transform: uppercase;
   font-weight: 500;
 
@@ -228,13 +180,13 @@ export const StyledInput = styled(Input)`
   }
 `;
 
-/** MD3 linear progress indicator: 4dp, rounded, secondary-container track. */
+/** Win32 progress bar: framed, green. */
 export const ProgressTrack = styled.div`
-  height: 4px;
-  background: var(--md-secondary-container);
-  border-radius: var(--md-shape-full);
+  height: 12px;
+  padding: 1px;
+  background: var(--btn-face);
+  box-shadow: inset 0 0 0 1px var(--btn-border);
   overflow: hidden;
-  margin: 0 8px 8px 0;
   position: relative;
 `;
 
@@ -243,8 +195,7 @@ export const ProgressFill = styled.div`
      short so the bar never lags behind the real byte count. */
   transition: width 0.2s linear;
   height: 100%;
-  background: var(--md-primary);
-  border-radius: var(--md-shape-full);
+  background: #06b025;
 `;
 
 // ── Transfer mode ───────────────────────────────────────────────────────────
@@ -255,12 +206,11 @@ export const ModeRow = styled.div`
   gap: 8px;
 `;
 
-/** MD3 segmented button: outlined pill split into segments. */
+/** Push-like radio buttons in one frame. */
 export const SegmentedButton = styled.div`
   display: flex;
-  height: 40px;
-  border: 1px solid var(--md-outline);
-  border-radius: var(--md-shape-full);
+  height: 32px;
+  border: 1px solid var(--btn-border);
 `;
 
 export const Segment = styled.button<{ $selected: boolean }>`
@@ -272,31 +222,17 @@ export const Segment = styled.button<{ $selected: boolean }>`
   justify-content: center;
   gap: 8px;
   border: none;
-  cursor: pointer;
   background: ${(p) =>
-    p.$selected ? "var(--md-secondary-container)" : "transparent"};
-  color: ${(p) =>
-    p.$selected ? "var(--md-on-secondary-container)" : "var(--md-on-surface)"};
+    p.$selected ? "var(--btn-press)" : "var(--btn-face)"};
+  color: var(--md-on-surface);
   transition: background-color 0.15s ${easeOut};
 
   & + & {
-    border-left: 1px solid var(--md-outline);
-  }
-
-  /* Rounded ends instead of overflow: hidden, which would clip the 48dp
-     touch target. */
-  &:first-child {
-    border-radius: var(--md-shape-full) 0 0 var(--md-shape-full);
-  }
-  &:last-child {
-    border-radius: 0 var(--md-shape-full) var(--md-shape-full) 0;
+    border-left: 1px solid var(--btn-border);
   }
 
   &:hover:not(:disabled) {
-    background-color: ${(p) =>
-      p.$selected
-        ? "color-mix(in srgb, var(--md-on-secondary-container) 8%, var(--md-secondary-container))"
-        : "color-mix(in srgb, var(--md-on-surface) 8%, transparent)"};
+    background: var(--btn-hover);
   }
 
   &:disabled {
@@ -312,19 +248,17 @@ export const Segment = styled.button<{ $selected: boolean }>`
 export const ModeHint = styled.p`
   ${type.bodySmall}
   color: var(--md-on-surface-variant);
-  margin: 0 16px;
 `;
 
 /** Preview across the bottom of a received image's card; opens the viewer. */
 export const ReadyPreview = styled.button`
-  /* A row of its own, evenly inset: the card pads 16px left, 12px right. */
+  /* A row of its own, evenly inset: the row pads 12px left, 8px right. */
   flex-basis: calc(100% + 4px);
   display: flex;
   justify-content: center;
   margin: 0 0 0 -4px;
   padding: 0;
   border: none;
-  border-radius: var(--md-shape-sm);
   overflow: hidden;
   cursor: zoom-in;
   /* Checkerboard so transparent PNGs stay visible on either theme. */
@@ -358,8 +292,7 @@ export const ImageViewer = styled.figure`
     max-width: 100%;
     max-height: calc(100dvh - 260px);
     object-fit: contain;
-    border-radius: var(--md-shape-sm);
-  }
+    }
 `;
 
 export const ImageViewerMeta = styled.figcaption`
@@ -369,71 +302,7 @@ export const ImageViewerMeta = styled.figcaption`
 
 // ── Text fields ────────────────────────────────────────────────────────────
 
-/**
- * MD3 outlined text field label. The <label> follows its input/textarea; it
- * rests inside the field and floats onto the outline (Body small, in primary
- * while focused) once the field is focused or filled. `$bg` is the surface the
- * field sits on, used to cut the outline behind the floated label. The
- * placeholder only shows while focused, so it never collides with the label.
- */
-export const OutlinedField = styled.div<{ $bg: string; $grow?: boolean }>`
-  position: relative;
-  min-width: 0;
-  ${(p) =>
-    p.$grow &&
-    css`
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      min-height: 0;
-    `}
-
-  > label {
-    position: absolute;
-    left: 12px;
-    top: 16px;
-    max-width: calc(100% - 24px);
-    padding: 0 4px;
-    ${type.bodyLarge}
-    color: var(--md-on-surface-variant);
-    background: transparent;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    pointer-events: none;
-    transform-origin: left center;
-    transition:
-      top 0.2s ${easeOut},
-      font-size 0.2s ${easeOut},
-      line-height 0.2s ${easeOut},
-      color 0.2s ${easeOut},
-      background-color 0s 0.1s;
-  }
-
-  > input:not(:focus)::placeholder,
-  > textarea:not(:focus)::placeholder {
-    color: transparent;
-  }
-
-  > :is(input, textarea):focus + label,
-  > :is(input, textarea):not(:placeholder-shown) + label {
-    top: -8px;
-    ${type.bodySmall}
-    background: ${(p) => p.$bg};
-    transition:
-      top 0.2s ${easeOut},
-      font-size 0.2s ${easeOut},
-      line-height 0.2s ${easeOut},
-      color 0.2s ${easeOut},
-      background-color 0s;
-  }
-
-  > :is(input, textarea):focus + label {
-    color: var(--md-primary);
-  }
-`;
-
-/** MD3 outlined text field, multi-line. */
+/** Multi-line edit box. */
 export const TextArea = styled.textarea`
   width: 100%;
   flex: 1;
@@ -441,14 +310,14 @@ export const TextArea = styled.textarea`
   max-height: 240px;
   /* Fixed size: the panel sets the height and long text scrolls inside. */
   resize: none;
-  padding: 16px;
+  padding: 8px;
   font-family: inherit;
-  ${type.bodyLarge}
+  font-size: 16px; /* below 16px iOS zooms in on focus */
+  line-height: 24px;
   color: var(--md-on-surface);
   caret-color: var(--md-primary);
   background: transparent;
   border: none;
-  border-radius: var(--md-shape-xs);
   box-shadow: inset 0 0 0 1px var(--md-outline);
   transition: box-shadow 0.15s ${easeOut};
 
@@ -459,7 +328,7 @@ export const TextArea = styled.textarea`
   &:focus,
   &:focus-visible {
     outline: none;
-    box-shadow: inset 0 0 0 2px var(--md-primary);
+    box-shadow: inset 0 0 0 1px var(--btn-hot);
   }
 
   &::placeholder {
@@ -476,7 +345,7 @@ export const TextArea = styled.textarea`
 /** Supporting text under the field (Body small). */
 export const TextHint = styled.span<{ $over?: boolean }>`
   ${type.bodySmall}
-  margin-left: 16px;
+  margin-right: auto;
   color: ${(p) =>
     p.$over ? "var(--md-error)" : "var(--md-on-surface-variant)"};
   font-variant-numeric: tabular-nums;
@@ -488,7 +357,7 @@ const spin = keyframes`
 
 /** MD3 two-line-ish list item: 56dp, leading avatar, state layer on hover. */
 
-// ── Layout shared with the Android app: status pill, cards, bottom bar ──────
+// ── Layout close to the Android app: status, channel, list, actions ─────────
 
 export type StatusTone = "idle" | "busy" | "p2p" | "relay" | "error";
 
@@ -508,17 +377,12 @@ export const StatusPill = styled.button`
   align-items: center;
   gap: 6px;
   min-width: 0;
-  height: 28px;
-  padding: 0 12px 0 10px;
+  height: 24px;
+  padding: 0 8px;
   border: none;
-  border-radius: var(--md-shape-full);
-  background: var(--md-surface-container-high);
+  background: transparent;
   color: var(--md-on-surface);
-  cursor: pointer;
-
-  &:hover {
-    background: var(--md-surface-container-highest);
-  }
+  ${hot}
 
   > span {
     overflow: hidden;
@@ -539,27 +403,26 @@ export const StatusDot = styled.i<{ $tone: StatusTone }>`
   background: ${(p) => TONE_COLOR[p.$tone]};
 `;
 
-const card = css`
+/** Fields and lists: field colour in a 1px frame. */
+const field = css`
   background: var(--md-surface-container-high);
   color: var(--md-on-surface);
-  border-radius: var(--md-shape-lg);
+  border: 1px solid var(--md-outline-variant);
 `;
 
 /** On a channel, the whole card copies the code. */
 export const ChannelCard = styled.button`
-  ${card}
+  ${field}
   display: flex;
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 16px;
-  border: none;
-  cursor: pointer;
+  padding: 10px 12px;
   text-align: left;
-  transition: background-color 0.15s ${easeOut};
 
   &:hover {
-    background: var(--md-surface-container-highest);
+    background: var(--row-hover);
+    border-color: var(--btn-hot);
   }
 `;
 
@@ -567,10 +430,9 @@ export const ChannelCard = styled.button`
 export const ChannelCode = styled.span`
   flex: 1;
   font-family: var(--font-code);
-  font-size: 32px;
-  line-height: 40px;
-  font-weight: 500;
-  letter-spacing: 1px;
+  font-size: 28px;
+  line-height: 36px;
+  letter-spacing: 2px;
   animation: ${fadeIn} 0.3s ${easeOut} both;
 `;
 
@@ -588,52 +450,46 @@ export const DeviceCount = styled.span`
 `;
 
 export const JoinCard = styled.div`
-  ${card}
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 16px;
-
-  > :first-child {
-    flex: 1;
-  }
 
   input {
-    padding-right: 56px;
+    flex: 1;
+    min-width: 0;
   }
 `;
 
-/** The arrow inside the code field. */
-export const JoinButton = styled(IconButton)`
-  position: absolute;
-  top: 8px;
-  right: 8px;
-`;
-
+/** A list view: rows in one frame with hairlines between them. */
 export const CardList = styled.section`
   display: flex;
   flex-direction: column;
-  gap: 12px;
 
   &:not(:empty) {
+    ${field}
     margin-top: 12px;
+  }
+
+  > * + * {
+    border-top: 1px solid var(--md-outline-variant);
   }
 `;
 
 export const Card = styled.div`
-  ${card}
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 12px 12px 12px 16px;
-  min-height: 72px;
-  animation: ${slideIn} 0.4s ${spring} both;
+  padding: 8px 8px 8px 12px;
+  min-height: 52px;
+
+  &:hover {
+    background: var(--row-hover);
+  }
 
   > svg {
-    width: 24px;
-    height: 24px;
-    margin-right: 4px;
+    width: 20px;
+    height: 20px;
     flex-shrink: 0;
     color: var(--md-on-surface-variant);
   }
@@ -644,7 +500,7 @@ export const CardBody = styled.div`
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 `;
 
 export const CardTitle = styled.span`
@@ -673,16 +529,16 @@ export const MessageText = styled.div`
 export const SaveAll = styled.div`
   display: flex;
   justify-content: flex-end;
+  padding: 4px 8px;
 `;
 
 /** Waiting for an answer or the first byte. */
 export const CircularProgress = styled.div`
-  width: 24px;
-  height: 24px;
-  margin-right: 4px;
+  width: 20px;
+  height: 20px;
   flex-shrink: 0;
   border-radius: 50%;
-  border: 3px solid var(--md-secondary-container);
+  border: 2px solid var(--md-secondary-container);
   border-top-color: var(--md-primary);
   animation: ${spin} 1s linear infinite;
 `;
@@ -736,21 +592,19 @@ export const WideSend = styled.div`
 `;
 
 export const Toolbar = styled.div`
+  ${field}
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 56px;
-  padding: 0 12px;
-  border-radius: var(--md-shape-full);
-  background: var(--md-surface-container-highest);
-  color: var(--md-on-surface);
-  box-shadow: var(--md-elevation-3);
+  height: 48px;
+  padding: 0 8px;
 
   ${wide} {
-    height: 40px;
+    gap: 4px;
+    height: 32px;
     padding: 0;
+    border: none;
     background: transparent;
-    box-shadow: none;
   }
 `;
 
@@ -768,52 +622,43 @@ export const SendMenuItems = styled.div`
   bottom: calc(100% + 8px);
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
+  width: 160px;
+  padding: 2px;
+  background: var(--md-surface-container-high);
+  box-shadow: var(--md-elevation-3);
 `;
 
 export const SendMenuItem = styled.button`
-  ${type.titleMedium}
+  ${type.bodyLarge}
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 56px;
-  padding: 0 24px 0 20px;
+  gap: 12px;
+  height: 44px;
+  padding: 0 12px;
   border: none;
-  border-radius: var(--md-shape-full);
-  background: var(--md-primary-container);
-  color: var(--md-on-primary-container);
-  box-shadow: var(--md-elevation-2);
-  cursor: pointer;
-  animation: ${slideIn} 0.25s ${spring} both;
+  background: transparent;
+  color: var(--md-on-surface);
 
   &:hover {
-    background: color-mix(
-      in srgb,
-      var(--md-on-primary-container) 8%,
-      var(--md-primary-container)
-    );
+    background: var(--row-hover);
+  }
+
+  svg {
+    width: 18px;
+    height: 18px;
   }
 `;
 
-/** Square with round corners when closed, a full circle while the menu is open. */
 export const SendFab = styled.button<{ $open: boolean }>`
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 56px;
-  height: 56px;
+  width: 64px;
+  height: 48px;
   border: none;
-  border-radius: ${(p) => (p.$open ? "28px" : "16px")};
-  background: ${(p) =>
-    p.$open ? "var(--md-primary)" : "var(--md-primary-container)"};
-  color: ${(p) =>
-    p.$open ? "var(--md-on-primary)" : "var(--md-on-primary-container)"};
-  box-shadow: var(--md-elevation-3);
-  cursor: pointer;
-  transition:
-    border-radius 0.3s ${spring},
-    background-color 0.2s ${easeOut};
+  background: ${(p) => (p.$open ? "var(--btn-press)" : "var(--btn-face)")};
+  color: var(--md-on-surface);
+  box-shadow: inset 0 0 0 2px var(--btn-hot);
 `;
 
 /** Covers the page while a file is dragged over it. */
@@ -828,7 +673,6 @@ export const DropOverlay = styled.div`
   justify-content: center;
   gap: 12px;
   border: 2px dashed var(--md-primary);
-  border-radius: var(--md-shape-xl);
   background: color-mix(in srgb, var(--md-primary-container) 90%, transparent);
   color: var(--md-on-primary-container);
   pointer-events: none;
@@ -858,11 +702,14 @@ export const FooterLink = styled.a`
   gap: 6px;
   min-height: 32px;
   padding: 0 12px;
-  border-radius: var(--md-shape-full);
   color: var(--md-on-surface-variant);
   text-decoration: none;
   transition: background-color 0.15s ${easeOut};
-  ${stateLayer("var(--md-on-surface-variant)")}
+
+  &:hover {
+    color: var(--md-primary);
+    text-decoration: underline;
+  }
 `;
 
 // Modal Components
@@ -898,7 +745,6 @@ export const Snackbar = styled.div<{ $visible: boolean; $leaving: boolean }>`
   padding: 6px 8px 6px 16px;
   background: var(--md-inverse-surface);
   color: var(--md-inverse-on-surface);
-  border-radius: var(--md-shape-xs);
   box-shadow: var(--md-elevation-3);
   opacity: ${(p) => (p.$visible && !p.$leaving ? 1 : 0)};
   transform: ${(p) =>
@@ -951,14 +797,12 @@ export const SnackbarSupporting = styled.div`
 
 /** Close affordance: a standard icon button on the inverse surface. */
 export const SnackbarClose = styled.button`
-  ${stateLayer()}
+  ${hot}
   ${touchTarget}
   transition: background-color 0.15s ${easeOut};
-  border-radius: var(--md-shape-full);
   background: transparent;
   border: none;
   color: inherit;
-  cursor: pointer;
   width: 40px;
   height: 40px;
   display: flex;
@@ -980,7 +824,6 @@ export const SkipToContent = styled.a`
   padding: 0 24px;
   z-index: 9999;
   text-decoration: none;
-  border-radius: var(--md-shape-full);
 
   &:focus {
     top: 12px;
@@ -1007,7 +850,6 @@ const tickThump = keyframes`
 export const QrStage = styled.div<{ $scanned: boolean }>`
   position: relative;
   aspect-ratio: 1;
-  border-radius: var(--md-shape-lg);
   background: ${(p) => (p.$scanned ? "transparent" : "#fff")};
   transition: background 0.4s ease 0.15s;
 

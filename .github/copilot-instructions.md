@@ -120,6 +120,9 @@ the URL — `pushState` traps the Back button.
 
 - **styled-components** (v5) for components; **LESS** (`App.less`) for globals
   and CSS variables.
+- The look is Win32 as on Windows 10/11: square corners, 1px borders, grey push
+  buttons with a blue hot state (`--btn-*`), lists instead of cards. The colour
+  roles still carry their Material `--md-*` names.
 - No remote CSS or font imports — a privacy-first app must not call out to a CDN.
 - Text colours must clear WCAG AA 4.5:1. `--text-muted` and `--text-tertiary`
   were retuned for this; check before darkening them again.

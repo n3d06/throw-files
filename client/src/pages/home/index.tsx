@@ -11,14 +11,12 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import {
-  ArrowRight,
   Check,
   Copy,
   Download,
   Github,
   LogOut,
   Paperclip,
-  Plus,
   QrCode,
   RefreshCw,
   Send,
@@ -1506,39 +1504,28 @@ export const Home = memo(() => {
           </S.ChannelCard>
         ) : (
           <S.JoinCard>
-            <S.OutlinedField $bg="var(--md-surface-container-high)">
-              <S.StyledInput
-                id="channel-code-input"
-                onChange={handleCodeChange}
-                onKeyDown={handleCodeKeyDown}
-                placeholder={`${CHANNEL_CODE_LENGTH} letters or digits`}
-                value={code}
-                maxLength={CHANNEL_CODE_LENGTH}
-                autoComplete="off"
-                autoCapitalize="characters"
-                autoCorrect="off"
-                spellCheck="false"
-                enterKeyHint="go"
-              />
-              <label htmlFor="channel-code-input">Channel code</label>
-              <S.JoinButton
-                type="button"
-                onClick={() => joinChannel(code)}
-                disabled={!isValidChannelCode(code)}
-                title="Join"
-                aria-label="Join"
-              >
-                <ArrowRight />
-              </S.JoinButton>
-            </S.OutlinedField>
-            <S.IconButtonSecondary
-              type="button"
-              onClick={handleGenerate}
-              title="New channel"
-              aria-label="New channel"
+            <S.StyledInput
+              id="channel-code-input"
+              onChange={handleCodeChange}
+              onKeyDown={handleCodeKeyDown}
+              placeholder="Channel code"
+              aria-label="Channel code"
+              value={code}
+              maxLength={CHANNEL_CODE_LENGTH}
+              autoComplete="off"
+              autoCapitalize="characters"
+              autoCorrect="off"
+              spellCheck="false"
+              enterKeyHint="go"
+            />
+            <Button
+              variant="primary"
+              onClick={() => joinChannel(code)}
+              disabled={!isValidChannelCode(code)}
             >
-              <Plus />
-            </S.IconButtonSecondary>
+              Join
+            </Button>
+            <Button onClick={handleGenerate}>New channel</Button>
           </S.JoinCard>
         )}
 
@@ -1618,7 +1605,10 @@ export const Home = memo(() => {
               )}
               <S.SendFab
                 type="button"
-                onClick={() => setSendMenuOpen((open) => !open)}
+                onClick={() => {
+                  setToasts([]); // the snackbar would cover the menu
+                  setSendMenuOpen((open) => !open);
+                }}
                 aria-expanded={sendMenuOpen}
                 aria-controls="send-menu"
                 title={sendMenuOpen ? "Close" : "Send"}
@@ -1647,7 +1637,7 @@ export const Home = memo(() => {
                     : " · kept in this tab"}
                 </S.CardMeta>
               </S.CardBody>
-              <S.OutlinedIconButton
+              <S.IconButtonSecondary
                 type="button"
                 onClick={() => declineOffer(offer)}
                 disabled={accepting}
@@ -1655,7 +1645,7 @@ export const Home = memo(() => {
                 aria-label={`Decline ${offer.name}`}
               >
                 <X />
-              </S.OutlinedIconButton>
+              </S.IconButtonSecondary>
               <S.FilledIconButton
                 type="button"
                 onClick={() => void acceptOffer(offer)}
@@ -1833,7 +1823,7 @@ export const Home = memo(() => {
         {empty && (
           <S.Hint>
             {!joinedChannel
-              ? "Type the code from your other device, or press + for a new channel."
+              ? "Type the code from your other device, or start a new channel."
               : hasPeer
                 ? "Drop or paste files anywhere on this page."
                 : "Open this channel on another device to start."}

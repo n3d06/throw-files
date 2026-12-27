@@ -8,19 +8,19 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 
 export const Input = (props: InputProps) => <StyledInput {...props} />;
 
-/** MD3 outlined text field: 1dp outline, 2dp primary outline when focused. */
+/** Win32 edit box: 1px frame, blue when focused. */
 const StyledInput = styled.input`
   width: 100%;
   box-sizing: border-box;
-  background: transparent;
+  background: var(--md-surface-container-high);
   border: none;
   box-shadow: inset 0 0 0 1px var(--md-outline);
   color: var(--md-on-surface);
   caret-color: var(--md-primary);
   border-radius: var(--md-shape-xs);
-  font-size: 16px;
+  font-size: 16px; /* below 16px iOS zooms in on focus */
   line-height: 24px;
-  padding: 0 16px;
+  padding: 0 8px;
   outline: none;
   transition: box-shadow 0.15s var(--md-ease-standard);
 
@@ -35,6 +35,6 @@ const StyledInput = styled.input`
   &:focus,
   &:focus-visible {
     outline: none;
-    box-shadow: inset 0 0 0 2px var(--md-primary);
+    box-shadow: inset 0 0 0 1px var(--btn-hot);
   }
 `;

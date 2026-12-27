@@ -144,7 +144,7 @@ export const Modal = ({
           <Header>
             <Title id="modal-title">{title}</Title>
             <CloseBtn onClick={onClose} aria-label="Close">
-              <X size={24} />
+              <X size={16} />
             </CloseBtn>
           </Header>
         )}
@@ -173,7 +173,7 @@ const Overlay = styled.div<{ $closing: boolean }>`
   background: var(--overlay);
 `;
 
-/** MD3 basic dialog: surface-container-high, extra-large (28dp) corners. */
+/** A Win32 dialog: title bar, field-coloured body, grey button strip. */
 const Box = styled.div<{ $closing: boolean }>`
   animation: ${(p) =>
     p.$closing
@@ -196,67 +196,54 @@ const Header = styled.div`
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 24px 16px 0 24px;
+  padding: 0 0 0 12px;
   flex-shrink: 0;
 `;
 
-/** Headline small: 24/32, regular weight. */
 const Title = styled.h2`
   font-weight: 400;
-  font-size: 24px;
+  font-size: 13px;
   line-height: 32px;
-  letter-spacing: 0;
   color: var(--md-on-surface);
   display: flex;
   align-items: center;
   gap: 12px;
 `;
 
-/** Standard icon button: 40dp with a round state layer. */
+/** The title bar's close button: red when hot. */
 const CloseBtn = styled.button`
-  position: relative;
   flex-shrink: 0;
-
-  /* 48dp touch target around the 40dp button. */
-  &::before {
-    content: "";
-    position: absolute;
-    inset: -4px;
-  }
-  background: transparent;
+  width: 46px;
+  height: 32px;
   border: none;
-  cursor: pointer;
-  color: var(--md-on-surface-variant);
-  width: 40px;
-  height: 40px;
-  border-radius: var(--md-shape-full);
+  background: transparent;
+  color: var(--md-on-surface);
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background 0.15s var(--md-ease-standard);
 
   &:hover {
-    background: color-mix(in srgb, var(--md-on-surface-variant) 8%, transparent);
+    background: #e81123;
+    color: #ffffff;
   }
 
-  &:active {
-    background: color-mix(in srgb, var(--md-on-surface-variant) 10%, transparent);
+  @media (pointer: coarse) {
+    height: 44px;
   }
 `;
 
-/** Body medium in on-surface-variant. */
 const Body = styled.div`
-  padding: 16px 24px 24px;
+  padding: 12px 16px 16px;
   font-size: 14px;
   line-height: 20px;
-  letter-spacing: 0.25px;
-  color: var(--md-on-surface-variant);
+  color: var(--md-on-surface);
   overflow-y: auto;
   flex: 1;
 `;
 
 const Footer = styled.div`
-  padding: 0 24px 24px;
+  padding: 12px 16px;
+  background: var(--md-surface);
   display: flex;
   justify-content: flex-end;
   gap: 8px;
@@ -270,7 +257,7 @@ const X = ({ size }: { size: number }) => (
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
-    strokeWidth="2"
+    strokeWidth="1.5"
     strokeLinecap="round"
     strokeLinejoin="round"
   >

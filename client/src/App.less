@@ -1,10 +1,8 @@
-/* Material Design 3 theme.
-   Surfaces, text and outlines are neutral greys taken from the browser's own
-   chrome (dark: tab strip #1f1f23, toolbar #39393b). The only hue is a Google
-   blue accent (primary #a8c7fa dark / #0b57d0 light) for primary actions,
-   the channel card and links. Status keeps its colours: green, amber, red.
-   Components read the --md-* roles; the older names further down are aliases
-   onto them. Roboto and Roboto Mono are self-hosted via @fontsource. */
+/* Win32 look as on Windows 10/11, light and dark: flat grey dialog face, white
+   (dark: #2b2b2b) fields and lists, 1px borders, square corners, blue hover.
+   The colour roles keep their --md-* names from the Material theme before it;
+   the older names further down are aliases onto them. Segoe UI where the system
+   has it, else Roboto; Roboto and Roboto Mono are self-hosted via @fontsource. */
 
 *,
 *::before,
@@ -18,58 +16,57 @@
   color-scheme: dark;
 
   /* ── MD3 colour roles: dark scheme (default) ───────────────────────────── */
-  --md-primary: #a8c7fa;
-  --md-on-primary: #062e6f;
-  --md-primary-container: #0842a0;
-  --md-on-primary-container: #d3e3fd;
-  --md-secondary: #c4c6cc;
-  --md-on-secondary: #2e3035;
-  --md-secondary-container: #46474b;
-  --md-on-secondary-container: #e3e3e8;
-  --md-tertiary: #c4c6cc;
-  --md-on-tertiary: #2e3035;
-  --md-tertiary-container: #4a4a4e;
-  --md-on-tertiary-container: #e3e3e6;
-  --md-error: #ffb4ab;
-  --md-on-error: #690005;
-  --md-error-container: #93000a;
-  --md-on-error-container: #ffdad6;
-  /* Neutral greys matching the browser's own dark chrome: the page is the tab
-     strip (#1f1f23), the highest card the toolbar (#39393b). */
-  --md-surface: #1f1f23;
-  --md-surface-dim: #1f1f23;
-  --md-surface-bright: #444448;
-  --md-surface-container-lowest: #19191c;
-  --md-surface-container-low: #27272b;
-  --md-surface-container: #2c2c30;
-  --md-surface-container-high: #333336;
-  --md-surface-container-highest: #39393b;
-  --md-on-surface: #e3e3e6;
-  --md-on-surface-variant: #bbbbbd;
-  --md-outline: #848486;
-  --md-outline-variant: #5c5c5f;
-  --md-inverse-surface: #e3e3e6;
-  --md-inverse-on-surface: #2c2c30;
-  --md-inverse-primary: #0b57d0;
+  --md-primary: #60cdff;
+  --md-on-primary: #000000;
+  --md-primary-container: #1f4a66;
+  --md-on-primary-container: #ffffff;
+  --md-secondary: #c5c5c5;
+  --md-on-secondary: #202020;
+  --md-secondary-container: #3a3a3a;
+  --md-on-secondary-container: #ffffff;
+  --md-tertiary: #c5c5c5;
+  --md-on-tertiary: #202020;
+  --md-tertiary-container: #3a3a3a;
+  --md-on-tertiary-container: #f0f0f0;
+  --md-error: #ff99a4;
+  --md-on-error: #3b0a0d;
+  --md-error-container: #442726;
+  --md-on-error-container: #ffd6d9;
+  /* Dialog face, then fields and lists. */
+  --md-surface: #202020;
+  --md-surface-dim: #1a1a1a;
+  --md-surface-bright: #3a3a3a;
+  --md-surface-container-lowest: #191919;
+  --md-surface-container-low: #2b2b2b;
+  --md-surface-container: #202020;
+  --md-surface-container-high: #2b2b2b;
+  --md-surface-container-highest: #3a3a3a;
+  --md-on-surface: #ffffff;
+  --md-on-surface-variant: #c5c5c5;
+  --md-outline: #8a8a8a;
+  --md-outline-variant: #454545;
+  --md-inverse-surface: #f3f3f3;
+  --md-inverse-on-surface: #1a1a1a;
+  --md-inverse-primary: #0067c0;
   /* Error on the inverse surface (snackbar icons). */
-  --md-inverse-error: #b3261e;
+  --md-inverse-error: #c42b1c;
   /* Not MD3 baseline roles: Google green for "connected"/"saved", amber for warnings. */
-  --md-success: #6dd58c;
-  --md-on-success: #0a3818;
-  --md-warning: #f2c35b;
+  --md-success: #6ccb5f;
+  --md-on-success: #0b2b08;
+  --md-warning: #fce100;
 
   /* ── Shape scale ───────────────────────────────────────────────────────── */
-  --md-shape-xs: 4px;
-  --md-shape-sm: 8px;
-  --md-shape-md: 12px;
-  --md-shape-lg: 16px;
-  --md-shape-xl: 28px;
-  --md-shape-full: 9999px;
+  --md-shape-xs: 0;
+  --md-shape-sm: 0;
+  --md-shape-md: 0;
+  --md-shape-lg: 0;
+  --md-shape-xl: 0;
+  --md-shape-full: 0;
 
   /* ── Elevation: shadow part (tone comes from the surface-container level) ─ */
-  --md-elevation-1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 3px 1px rgba(0, 0, 0, 0.15);
-  --md-elevation-2: 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 6px 2px rgba(0, 0, 0, 0.15);
-  --md-elevation-3: 0 1px 3px rgba(0, 0, 0, 0.3), 0 4px 8px 3px rgba(0, 0, 0, 0.15);
+  --md-elevation-1: none;
+  --md-elevation-2: 0 1px 0 var(--md-outline-variant);
+  --md-elevation-3: 0 0 0 1px var(--md-outline), 0 8px 24px rgba(0, 0, 0, 0.3);
 
   /* ── Motion ────────────────────────────────────────────────────────────── */
   --md-ease-standard: cubic-bezier(0.2, 0, 0, 1);
@@ -77,10 +74,18 @@
   --md-ease-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
 
   /* ── Type ──────────────────────────────────────────────────────────────── */
-  --font-display: Roboto, "Segoe UI", system-ui, -apple-system, "Helvetica Neue",
+  --font-display: "Segoe UI", Roboto, system-ui, -apple-system, "Helvetica Neue",
     Arial, sans-serif;
-  --font-code: "Roboto Mono", Consolas, "SF Mono", Menlo, "Courier New",
+  --font-code: Consolas, "Roboto Mono", "SF Mono", Menlo, "Courier New",
     monospace;
+
+  /* ── Buttons ───────────────────────────────────────────────────────────── */
+  --btn-face: #333333;
+  --btn-border: #9b9b9b;
+  --btn-hover: #45494e;
+  --btn-press: #666666;
+  --btn-hot: #60cdff;
+  --row-hover: #343f47;
 
   /* ── Legacy aliases onto the MD3 roles ─────────────────────────────────── */
   --w-face: var(--md-secondary-container);
@@ -189,42 +194,48 @@
 .light-scheme() {
   color-scheme: light;
 
-  --md-primary: #0b57d0;
+  --md-primary: #0067c0;
   --md-on-primary: #ffffff;
-  --md-primary-container: #d3e3fd;
-  --md-on-primary-container: #041e49;
-  --md-secondary: #5b5d63;
+  --md-primary-container: #cce4f7;
+  --md-on-primary-container: #000000;
+  --md-secondary: #5d5d5d;
   --md-on-secondary: #ffffff;
-  --md-secondary-container: #e1e2e8;
-  --md-on-secondary-container: #191b20;
-  --md-tertiary: #5b5d63;
+  --md-secondary-container: #e1e1e1;
+  --md-on-secondary-container: #000000;
+  --md-tertiary: #5d5d5d;
   --md-on-tertiary: #ffffff;
-  --md-tertiary-container: #e6e6e9;
-  --md-on-tertiary-container: #46464a;
-  --md-error: #ba1a1a;
+  --md-tertiary-container: #e1e1e1;
+  --md-on-tertiary-container: #1a1a1a;
+  --md-error: #c42b1c;
   --md-on-error: #ffffff;
-  --md-error-container: #ffdad6;
-  --md-on-error-container: #410002;
-  /* The same neutral greys, light: like the browser's light chrome. */
-  --md-surface: #f8f8fa;
-  --md-surface-dim: #d9d9dc;
-  --md-surface-bright: #f8f8fa;
+  --md-error-container: #fde7e9;
+  --md-on-error-container: #6e1007;
+  --md-surface: #f0f0f0;
+  --md-surface-dim: #e1e1e1;
+  --md-surface-bright: #ffffff;
   --md-surface-container-lowest: #ffffff;
-  --md-surface-container-low: #f2f2f4;
-  --md-surface-container: #ececee;
-  --md-surface-container-high: #e6e6e9;
-  --md-surface-container-highest: #e0e0e3;
-  --md-on-surface: #1f1f23;
-  --md-on-surface-variant: #46464a;
-  --md-outline: #77777b;
-  --md-outline-variant: #c6c6ca;
-  --md-inverse-surface: #2c2c30;
-  --md-inverse-on-surface: #f1f1f3;
-  --md-inverse-primary: #a8c7fa;
-  --md-inverse-error: #f2b8b5;
-  --md-success: #146c2e;
+  --md-surface-container-low: #ffffff;
+  --md-surface-container: #f0f0f0;
+  --md-surface-container-high: #ffffff;
+  --md-surface-container-highest: #e1e1e1;
+  --md-on-surface: #000000;
+  --md-on-surface-variant: #4d4d4d;
+  --md-outline: #7a7a7a;
+  --md-outline-variant: #d0d0d0;
+  --md-inverse-surface: #2b2b2b;
+  --md-inverse-on-surface: #f3f3f3;
+  --md-inverse-primary: #60cdff;
+  --md-inverse-error: #ff99a4;
+  --md-success: #107c10;
   --md-on-success: #ffffff;
-  --md-warning: #7a5900;
+  --md-warning: #806000;
+
+  --btn-face: #e1e1e1;
+  --btn-border: #adadad;
+  --btn-hover: #e5f1fb;
+  --btn-press: #cce4f7;
+  --btn-hot: #0078d7;
+  --row-hover: #e5f3ff;
 }
 
 html,
@@ -232,12 +243,10 @@ body {
   height: 100%;
 }
 
-/* Body large: 16/24, tracking 0.5px. */
 body {
   font-family: var(--font-display);
-  font-size: 16px;
-  line-height: 24px;
-  letter-spacing: 0.5px;
+  font-size: 14px;
+  line-height: 20px;
   background: var(--md-surface);
   color: var(--md-on-surface);
   min-height: 100vh;
@@ -257,14 +266,13 @@ a {
   color: var(--text-link);
 }
 
-/* MD3 focus indicator: 3px ring in secondary, 2px off the component. */
+/* Win32 focus is a dotted rectangle. */
 :focus-visible {
-  outline: 3px solid var(--md-secondary);
-  outline-offset: 2px;
+  outline: 1px dotted var(--md-on-surface);
+  outline-offset: -4px;
 }
 
 * {
-  scrollbar-width: thin;
   scrollbar-color: var(--scrollbar) transparent;
 }
 

@@ -10,11 +10,6 @@ import {
   type Theme,
 } from "../../utils/theme";
 
-const slideDown = keyframes`
-  from { transform: translateY(-100%); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
-`;
-
 const spinIn = keyframes`
   from { opacity: 0; transform: rotate(-90deg) scale(0.6); }
   to { opacity: 1; transform: rotate(0) scale(1); }
@@ -25,16 +20,6 @@ export const STATUS_SLOT_ID = "header-status";
 
 export const Header = () => {
   const [theme, setThemeState] = useState<Theme>(currentTheme);
-  const [scrolled, setScrolled] = useState(false);
-
-  // MD3 top app bar: flat at the top of the page, raised once content scrolls
-  // underneath it.
-  useEffect(() => {
-    const update = () => setScrolled(window.scrollY > 0);
-    update();
-    window.addEventListener("scroll", update, { passive: true });
-    return () => window.removeEventListener("scroll", update);
-  }, []);
 
   // Until the user picks one, keep following the OS as it changes.
   useEffect(
@@ -54,7 +39,7 @@ export const Header = () => {
   const label = theme === "dark" ? "Switch to light theme" : "Switch to dark theme";
 
   return (
-    <HeaderContainer $scrolled={scrolled}>
+    <HeaderContainer>
       <LogoLink to="/">
         <LogoMark viewBox="0 0 48 48" aria-hidden="true">
           <path className="cookie" d={COOKIE_PATH} />
@@ -82,8 +67,8 @@ export const Header = () => {
   );
 };
 
-/** MD3 small top app bar: 64dp, surface colour, Title large. */
-const HeaderContainer = styled.header<{ $scrolled: boolean }>`
+/** The title bar. */
+const HeaderContainer = styled.header`
   position: fixed;
   top: 0;
   left: 0;
@@ -92,21 +77,16 @@ const HeaderContainer = styled.header<{ $scrolled: boolean }>`
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 8px 0 16px;
-  height: 64px;
-  background: ${(p) =>
-    p.$scrolled ? "var(--md-surface-container)" : "var(--md-surface)"};
-  box-shadow: ${(p) => (p.$scrolled ? "var(--md-elevation-2)" : "none")};
-  transition:
-    background-color 0.25s var(--md-ease-standard),
-    box-shadow 0.25s var(--md-ease-standard);
-  animation: ${slideDown} 0.4s var(--md-ease-emphasized-decelerate) both;
+  padding: 0 0 0 12px;
+  height: 48px;
+  background: var(--md-surface-container-high);
+  box-shadow: var(--md-elevation-2);
 `;
 
 const LogoLink = styled(Link)`
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   text-decoration: none;
   border-radius: var(--md-shape-full);
   padding-right: 8px;
@@ -127,8 +107,8 @@ const COOKIE_PATH = (() => {
 })();
 
 const LogoMark = styled.svg`
-  width: 40px;
-  height: 40px;
+  width: 24px;
+  height: 24px;
   flex-shrink: 0;
 
   .cookie {
@@ -153,12 +133,10 @@ const LogoMark = styled.svg`
   }
 `;
 
-/** Title large: 22/28. "Throw" in the brand colour, as in the Android app. */
+/** "Throw" in the brand colour, as in the Android app. */
 const LogoText = styled.span`
-  font-size: 22px;
-  font-weight: 400;
-  line-height: 28px;
-  letter-spacing: 0;
+  font-size: 15px;
+  line-height: 20px;
   color: var(--md-on-surface);
 
   span {
@@ -179,39 +157,20 @@ const NavActions = styled.nav`
   gap: 4px;
 `;
 
-/** Standard icon button: 40dp, round state layer. */
-const navItemStyles = `
-  position: relative;
+/** A caption button, like minimise and close. */
+const NavButton = styled.button`
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--md-shape-full);
-  color: var(--md-on-surface-variant);
-  background: transparent;
-  cursor: pointer;
+  width: 48px;
+  height: 48px;
   border: none;
-  transition: background 0.15s var(--md-ease-standard);
-
-  /* 48dp touch target around the 40dp button. */
-  &::before {
-    content: "";
-    position: absolute;
-    inset: -4px;
-  }
+  background: transparent;
+  color: var(--md-on-surface);
 
   &:hover {
-    background: color-mix(in srgb, var(--md-on-surface-variant) 8%, transparent);
+    background: var(--md-surface-container-highest);
   }
-
-  &:active {
-    background: color-mix(in srgb, var(--md-on-surface-variant) 10%, transparent);
-  }
-`;
-
-const NavButton = styled.button`
-  ${navItemStyles}
 `;
 
 const ThemeIcon = styled.span`
