@@ -894,14 +894,3 @@ export const QrTick = styled.div`
     animation: ${tickDraw} 0.4s ${easeOut} 0.65s forwards;
   }
 `;
-
-export const QrCaption = styled.p<{ $scanned: boolean }>`
-  margin-top: 12px;
-  ${type.bodySmall}
-  color: var(--md-on-surface-variant);
-  word-break: break-all;
-  text-align: center;
-  transition: opacity 0.3s, transform 0.3s;
-  opacity: ${(p) => (p.$scanned ? 0 : 1)};
-  transform: ${(p) => (p.$scanned ? "translateY(6px)" : "none")};
-`;

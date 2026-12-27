@@ -64,7 +64,7 @@ export const QrModal = ({
     <Modal
       visible={visible}
       onClose={onClose}
-      title={scanned ? "Device connected" : "Scan to open"}
+      title={scanned ? "Device connected" : value}
       width={340}
     >
       <S.QrStage $scanned={scanned}>
@@ -86,7 +86,6 @@ export const QrModal = ({
           </S.QrTick>
         )}
       </S.QrStage>
-      <S.QrCaption $scanned={scanned}>{value}</S.QrCaption>
     </Modal>
   );
 };
