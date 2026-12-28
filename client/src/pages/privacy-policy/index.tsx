@@ -247,8 +247,8 @@ const Page = styled.div`
 const Article = styled.main`
   h1 {
     font-family: var(--font-logo);
-    font-size: 28px;
-    line-height: 34px;
+    font-size: 24px;
+    line-height: 32px;
     color: var(--heading);
   }
 
@@ -257,8 +257,8 @@ const Article = styled.main`
   }
 
   h2 {
-    margin-bottom: 10px;
-    padding-bottom: 3px;
+    margin-bottom: 8px;
+    padding-bottom: 4px;
     border-bottom: 1px solid var(--line);
     font-size: 16px;
     color: var(--heading);
@@ -266,7 +266,7 @@ const Article = styled.main`
 
   p + p,
   li + li {
-    margin-top: 10px;
+    margin-top: 12px;
   }
 
   ul {

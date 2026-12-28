@@ -26,7 +26,8 @@ const Container = styled.main`
 
   h1 {
     font-family: var(--font-logo);
-    font-size: 28px;
+    font-size: 24px;
+    line-height: 32px;
     color: var(--heading);
   }
 

@@ -21,7 +21,6 @@ export const Header = () => {
         </svg>
         <span>ThrowFiles</span>
       </Logo>
-      <Slogan>Send files straight to another device</Slogan>
       <Tabs aria-label="Main navigation">
         <Link to="/" aria-current={pathname === "/" ? "page" : undefined}>
           Transfer
@@ -45,21 +44,20 @@ export const Header = () => {
 };
 
 const Banner = styled.header`
-  position: relative;
-  padding: 22px 20px 0;
+  padding: 20px 20px 0;
   background: var(--banner);
   color: #fff;
 
   /* The same side margins as the page below it. */
   @media (max-width: 700px) {
-    padding: 18px 12px 0;
+    padding: 16px 12px 0;
   }
 `;
 
 const Logo = styled(Link)`
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   font-family: var(--font-logo);
   font-weight: 900;
   font-size: 42px;
@@ -92,25 +90,13 @@ const Logo = styled(Link)`
   }
 `;
 
-const Slogan = styled.p`
-  position: absolute;
-  top: 34px;
-  right: 24px;
-  font-size: 14px;
-  text-shadow: 0 1px 2px rgba(0, 30, 60, 0.6);
-
-  @media (max-width: 640px) {
-    display: none;
-  }
-`;
-
 const Tabs = styled.nav`
   display: flex;
   gap: 4px;
-  margin-top: 22px;
+  margin-top: 20px;
 
   a {
-    padding: 7px 16px;
+    padding: 8px 16px;
     border-radius: 6px 6px 0 0;
     background: rgba(0, 35, 70, 0.55);
     color: #fff;
@@ -128,10 +114,10 @@ const Tabs = styled.nav`
   }
 
   @media (max-width: 640px) {
-    margin-top: 18px;
+    margin-top: 16px;
 
     a {
-      padding: 11px 10px;
+      padding: 12px 10px;
       font-size: 13px;
     }
   }

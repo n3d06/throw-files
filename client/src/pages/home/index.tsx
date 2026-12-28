@@ -68,6 +68,7 @@ import * as S from "./styles";
 import { SnackbarHost, type ToastData, type ToastVariant } from "./snackbar";
 import { QrCode } from "./qr-code";
 import { FileIcon } from "./file-icon";
+import { Flight } from "./flight";
 
 const FRONTEND_URL: string =
   (window as { ENV?: { REACT_APP_FRONTEND_URL?: string } }).ENV
@@ -1209,7 +1210,7 @@ export const Home = memo(() => {
       textarea.select();
       try {
         document.execCommand("copy");
-        addToast("Copied", "Copied to clipboard.", "success");
+        addToast("Copied", "", "success");
       } catch {
         addToast("Copy failed", "Copy the code manually instead.", "error");
       }
@@ -1222,7 +1223,7 @@ export const Home = memo(() => {
     const value = joinedChannel ?? code;
     try {
       await navigator.clipboard.writeText(value);
-      addToast("Copied", "Channel code copied.", "success");
+      addToast("Channel code copied", "", "success");
       setCopied(true);
     } catch {
       fallbackCopy(value);
@@ -1272,7 +1273,7 @@ export const Home = memo(() => {
     }
     try {
       await navigator.clipboard.writeText(url);
-      addToast("Copied", "Share link copied.", "success");
+      addToast("Link copied", "", "success");
     } catch {
       fallbackCopy(url);
     }
@@ -1402,7 +1403,7 @@ export const Home = memo(() => {
           </S.RowBody>
           <S.RowActions>
             <LinkButton onClick={() => void copyMessage(message)} aria-label="Copy text">
-              {copiedMessageId === message.id ? "Copied!" : "Copy"}
+              {copiedMessageId === message.id ? "Copied" : "Copy"}
             </LinkButton>
             <LinkButton
               onClick={() => dismissMessage(message.id)}
@@ -1455,6 +1456,13 @@ export const Home = memo(() => {
           </Button>
         </S.InlineForm>
       </Box>
+      <Box title="How it works">
+        <S.Steps>
+          <li>Press New channel on this device.</li>
+          <li>Scan its QR code, or type its code, on the other device.</li>
+          <li>Choose files. The other device accepts, and they go across.</li>
+        </S.Steps>
+      </Box>
     </>
   );
 
@@ -1473,14 +1481,14 @@ export const Home = memo(() => {
         <S.Muted $error>Check your network, then press Retry under Connection.</S.Muted>
       )}
       {!offline && connectedUsers > 0 && (
-        <Box title={`Channel ${joinedChannel}`}>
+        <Box title="Scan or type the code">
           <S.Invite>
             <S.QrFrame>
               <QrCode value={shareUrl} joinSignal={peerJoinCount} />
             </S.QrFrame>
             <div>
               <p>
-                Scan the picture with its camera, or go to{" "}
+                Scan the QR code with its camera, or go to{" "}
                 <strong>{new URL(shareUrl).host}</strong> and type the code. This page
                 changes by itself when it joins.
               </p>
@@ -1493,7 +1501,7 @@ export const Home = memo(() => {
                     value={joinedChannel ?? ""}
                     onFocus={(e) => e.target.select()}
                   />
-                  <Button onClick={copyCode}>{copied ? "Copied!" : "Copy"}</Button>
+                  <Button onClick={copyCode}>{copied ? "Copied" : "Copy"}</Button>
                 </div>
               </S.FieldRow>
               <S.FieldRow>
@@ -1517,7 +1525,9 @@ export const Home = memo(() => {
 
   const send = (
     <>
-      <S.Heading>Channel {joinedChannel}</S.Heading>
+      <S.Heading>
+        Send to your other {connectedUsers > 2 ? "devices" : "device"}
+      </S.Heading>
       <Box title="Send files">
         <S.DropZone>
           <Button
@@ -1547,9 +1557,13 @@ export const Home = memo(() => {
         />
         <S.FormFooter>
           <S.Muted $error={tooLong} $desktop={!tooLong}>
-            {tooLong
-              ? `${textDraft.length.toLocaleString("en-US")} of ${MAX_TEXT_CHARS.toLocaleString("en-US")} characters. Send it as a file instead.`
-              : "Ctrl + Enter to send"}
+            {tooLong ? (
+              `${textDraft.length.toLocaleString("en-US")} of ${MAX_TEXT_CHARS.toLocaleString("en-US")} characters. Send it as a file instead.`
+            ) : (
+              <>
+                <S.Key>Ctrl</S.Key> + <S.Key>Enter</S.Key> to send
+              </>
+            )}
           </S.Muted>
           <Button
             onClick={sendText}
@@ -1602,6 +1616,7 @@ export const Home = memo(() => {
           ))}
         </div>
 
+        <Flight file={transfers.find((transfer) => !transfer.waiting)} />
         <div aria-label="Transfers">
           {transfers.map((transfer) => {
             const percent =
@@ -1701,19 +1716,16 @@ export const Home = memo(() => {
         </S.Main>
 
         <aside>
-          {joinedChannel === null ? (
-            <Box title="How it works">
-              <S.Steps>
-                <li>Press New channel on this device.</li>
-                <li>Scan its QR code, or type its code, on the other device.</li>
-                <li>Choose files. The other device accepts, and they go across.</li>
-              </S.Steps>
-            </Box>
-          ) : (
+          {joinedChannel !== null && (
             <Box title="This channel">
               <S.Details>
-                <dt>Code:</dt>
-                <dd>{joinedChannel}</dd>
+                {/* The invitation shows it large, with a Copy button. */}
+                {(!waiting || offline) && (
+                  <>
+                    <dt>Code:</dt>
+                    <dd>{joinedChannel}</dd>
+                  </>
+                )}
                 <dt>Devices:</dt>
                 <dd>{connectionState === "open" ? connectedUsers : "–"}</dd>
               </S.Details>

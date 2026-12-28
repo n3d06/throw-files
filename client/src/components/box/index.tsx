@@ -24,7 +24,7 @@ const Frame = styled.section`
   overflow: hidden;
 
   & + & {
-    margin-top: 14px;
+    margin-top: 16px;
   }
 
   > h2 {

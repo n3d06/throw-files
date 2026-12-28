@@ -43,7 +43,7 @@ export const Heading = styled.h1`
   margin-bottom: 12px;
   font-family: var(--font-logo);
   font-size: 24px;
-  line-height: 30px;
+  line-height: 32px;
   letter-spacing: -0.3px;
   color: var(--heading);
 `;
@@ -61,8 +61,8 @@ export const Muted = styled.p<{ $error?: boolean; $desktop?: boolean }>`
 
 /** The big button on its own patch, then the code form under it. */
 export const Hero = styled.div`
-  padding: 26px 16px;
-  margin-bottom: 14px;
+  padding: 24px 16px;
+  margin-bottom: 16px;
   border: 1px solid var(--line);
   border-radius: 5px;
   background: var(--title-bar);
@@ -88,20 +88,23 @@ export const CodeInput = styled(Input)`
   }
 `;
 
-/** Numbered steps with glossy balls. */
+/** Numbered steps with glossy balls, side by side where there is room. */
 export const Steps = styled.ol`
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 16px;
   list-style: none;
   counter-reset: step;
 
   li {
     position: relative;
     min-height: 28px;
-    padding: 3px 0 3px 38px;
+    padding: 4px 0 4px 36px;
     counter-increment: step;
   }
 
-  li + li {
-    margin-top: 10px;
+  ${narrow} {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   li::before {
@@ -150,17 +153,17 @@ export const QrFrame = styled.div`
 `;
 
 export const FieldRow = styled.div`
-  margin-top: 14px;
+  margin-top: 12px;
 
   label {
     display: block;
-    margin-bottom: 3px;
+    margin-bottom: 4px;
     font-weight: bold;
   }
 
   > div {
     display: flex;
-    gap: 6px;
+    gap: 8px;
   }
 `;
 
@@ -181,7 +184,7 @@ export const DropZone = styled.div`
   text-align: center;
 
   p {
-    margin-top: 10px;
+    margin-top: 12px;
   }
 `;
 
@@ -189,7 +192,7 @@ export const TextArea = styled.textarea`
   ${field}
   display: block;
   height: 80px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   resize: vertical;
 `;
 
@@ -201,10 +204,22 @@ export const FormFooter = styled.div`
   margin-top: 8px;
 `;
 
+/** A keycap. */
+export const Key = styled.kbd`
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--field-border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--button);
+  color: var(--button-text);
+  font: 12px/18px var(--font);
+`;
+
 // ── Files and messages ──────────────────────────────────────────────────────
 
 export const FilesSlot = styled.div`
-  margin-top: 14px;
+  margin-top: 16px;
 `;
 
 /** Zebra rows across the three lists, to the edges of their box. */
@@ -216,7 +231,7 @@ export const Row = styled.div<{ $offer?: boolean }>`
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
+  gap: 8px 12px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--line);
   background: var(--page);
@@ -280,12 +295,59 @@ export const SaveAll = styled.div`
   text-align: right;
 `;
 
+const across = keyframes`
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
+`;
+
+const arc = keyframes`
+  0% { transform: translateY(12px) rotate(-14deg) scale(0.6); opacity: 0; }
+  15% { opacity: 1; }
+  50% { transform: translateY(-8px) rotate(0deg); }
+  85% { opacity: 1; }
+  100% { transform: translateY(12px) rotate(14deg) scale(0.6); opacity: 0; }
+`;
+
+export const Flight = styled.div`
+  display: flex;
+  align-items: flex-end;
+  max-width: 360px;
+  margin: 0 auto;
+  padding: 12px;
+
+  > svg {
+    flex-shrink: 0;
+  }
+`;
+
+/** As wide as the gap: sliding it by its own width carries the file across.
+    With reduced motion the file rests in the middle. */
+export const FlightLane = styled.div<{ $back: boolean }>`
+  flex: 1;
+  height: 52px;
+
+  div {
+    transform: translateX(50%);
+    animation: ${across} 1.6s linear infinite;
+    animation-direction: ${(p) => (p.$back ? "reverse" : "normal")};
+  }
+
+  span {
+    display: block;
+    width: 32px;
+    margin-left: -16px;
+    padding-top: 8px;
+    animation: ${arc} 1.6s ease-in-out infinite;
+    animation-direction: ${(p) => (p.$back ? "reverse" : "normal")};
+  }
+`;
+
 const stripes = keyframes`
   to { background-position: 24px 0, 0 0; }
 `;
 
 export const ProgressTrack = styled.div`
-  height: 14px;
+  height: 16px;
   margin: 4px 0;
   border: 1px solid var(--field-border);
   border-radius: 3px;
@@ -345,8 +407,8 @@ export const ImageViewer = styled.figure`
 export const Details = styled.dl`
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 4px 10px;
-  margin-bottom: 10px;
+  gap: 4px 12px;
+  margin-bottom: 8px;
 
   dd {
     font-weight: bold;
@@ -357,7 +419,7 @@ export const SideLinks = styled.div`
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  margin-top: 6px;
+  margin-top: 8px;
 `;
 
 export type StatusTone = "idle" | "busy" | "p2p" | "relay" | "error";
@@ -375,7 +437,7 @@ export const Status = styled.div<{ $tone: StatusTone }>`
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
   font-weight: bold;
   color: ${(p) => TONE_COLOR[p.$tone]};
 
@@ -462,7 +524,7 @@ export const Snackbar = styled.div<{ $visible: boolean; $leaving: boolean }>`
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 6px 8px 6px 16px;
+  padding: 8px 8px 8px 16px;
   border-bottom: 1px solid var(--notice-border);
   background: var(--notice);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
