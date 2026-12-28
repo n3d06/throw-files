@@ -13,9 +13,13 @@ export const Header = () => {
     <Banner>
       <Logo to="/">
         <svg viewBox="4 0 40 48" aria-hidden="true">
-          <path d={MARK_PATH} />
+          <linearGradient id="logo-gloss" x2="0" y2="1">
+            <stop offset="0" stopColor="#f0fcc8" />
+            <stop offset="1" stopColor="#a5d93a" />
+          </linearGradient>
+          <path d={MARK_PATH} fill="url(#logo-gloss)" />
         </svg>
-        ThrowFiles
+        <span>ThrowFiles</span>
       </Logo>
       <Slogan>Send files straight to another device</Slogan>
       <Tabs aria-label="Main navigation">
@@ -42,7 +46,7 @@ export const Header = () => {
 
 const Banner = styled.header`
   position: relative;
-  padding: 18px 20px 0;
+  padding: 22px 20px 0;
   background: var(--banner);
   color: #fff;
 `;
@@ -58,18 +62,19 @@ const Logo = styled(Link)`
   letter-spacing: -1px;
   color: #fff;
   text-decoration: none;
-  text-shadow: 0 2px 3px rgba(0, 30, 60, 0.45);
-  /* The wet-floor reflection. Firefox goes without. */
-  -webkit-box-reflect: below -9px linear-gradient(transparent 55%, rgba(0, 0, 0, 0.3));
+  /* One shadow under the mark and the name together. */
+  filter: drop-shadow(0 1px 0 rgba(0, 45, 90, 0.55)) drop-shadow(0 3px 4px rgba(0, 45, 90, 0.3));
 
-  &:hover {
-    color: #fff;
+  span {
+    padding-right: 2px; /* the clip would shave the last letter */
+    background: linear-gradient(#fff 45%, #cfe8fa 85%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
   }
 
   svg {
-    height: 38px;
-    fill: #c9ec7c;
-    filter: drop-shadow(0 2px 2px rgba(0, 30, 60, 0.4));
+    height: 40px;
   }
 
   @media (max-width: 640px) {
@@ -77,7 +82,7 @@ const Logo = styled(Link)`
     line-height: 40px;
 
     svg {
-      height: 31px;
+      height: 33px;
     }
   }
 `;
@@ -97,7 +102,7 @@ const Slogan = styled.p`
 const Tabs = styled.nav`
   display: flex;
   gap: 4px;
-  margin-top: 30px;
+  margin-top: 22px;
 
   a {
     padding: 7px 16px;
@@ -118,7 +123,7 @@ const Tabs = styled.nav`
   }
 
   @media (max-width: 640px) {
-    margin: 26px -12px 0;
+    margin: 18px -12px 0;
 
     a {
       padding: 11px 10px;
