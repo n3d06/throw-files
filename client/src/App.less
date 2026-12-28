@@ -1,9 +1,6 @@
-/* VS Code look: the colours of its Dark Modern and Light Modern themes. The page
-   is the sidebar colour, fields and lists the editor colour, with 1px borders
-   and blue for the default action, focus and the active tab.
-   The colour roles keep their --md-* names from the Material theme before it;
-   the older names further down are aliases onto them. The system's UI font, else
-   Roboto; Roboto and Roboto Mono are self-hosted via @fontsource. */
+/* One page, one column, one field and two buttons at every step. White space
+   does the separating: no panels, no rules between things. One colour, green,
+   marks the thing to press next, the same green as a direct connection. */
 
 *,
 *::before,
@@ -14,296 +11,100 @@
 }
 
 :root {
-  color-scheme: dark;
+  .light();
 
-  /* ── MD3 colour roles: dark scheme (default) ───────────────────────────── */
-  --md-primary: #4daafc;
-  --md-on-primary: #181818;
-  --md-primary-container: #04395e;
-  --md-on-primary-container: #ffffff;
-  --md-secondary: #9d9d9d;
-  --md-on-secondary: #181818;
-  --md-secondary-container: #313131;
-  --md-on-secondary-container: #cccccc;
-  --md-tertiary: #9d9d9d;
-  --md-on-tertiary: #181818;
-  --md-tertiary-container: #313131;
-  --md-on-tertiary-container: #cccccc;
-  --md-error: #f85149;
-  --md-on-error: #181818;
-  --md-error-container: #442726;
-  --md-on-error-container: #ffd6d9;
-  /* Dialog face, then fields and lists. */
-  --md-surface: #181818;
-  --md-surface-dim: #141414;
-  --md-surface-bright: #313131;
-  --md-surface-container-lowest: #141414;
-  --md-surface-container-low: #1f1f1f;
-  --md-surface-container: #181818;
-  --md-surface-container-high: #1f1f1f;
-  --md-surface-container-highest: #313131;
-  --md-on-surface: #cccccc;
-  --md-on-surface-variant: #9d9d9d;
-  --md-outline: #868686;
-  --md-outline-variant: #2b2b2b;
-  --md-inverse-surface: #1f1f1f;
-  --md-inverse-on-surface: #cccccc;
-  --md-inverse-primary: #3794ff;
-  /* Error on a notification. */
-  --md-inverse-error: #f85149;
-  /* Not MD3 baseline roles: Google green for "connected"/"saved", amber for warnings. */
-  --md-success: #4cb35e;
-  --md-on-success: #0b2b08;
-  --md-warning: #cca700;
-
-  /* ── Shape scale ───────────────────────────────────────────────────────── */
-  --md-shape-xs: 2px;
-  --md-shape-sm: 2px;
-  --md-shape-md: 4px;
-  --md-shape-lg: 4px;
-  --md-shape-xl: 6px;
-  --md-shape-full: 4px;
-
-  /* ── Elevation: shadow part (tone comes from the surface-container level) ─ */
-  --md-elevation-1: none;
-  --md-elevation-2: 0 1px 0 var(--md-outline-variant);
-  --md-elevation-3: 0 0 0 1px var(--widget-border), 0 0 16px var(--widget-shadow);
-
-  /* ── Motion ────────────────────────────────────────────────────────────── */
-  --md-ease-standard: cubic-bezier(0.2, 0, 0, 1);
-  --md-ease-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
-  --md-ease-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
-
-  /* ── Type ──────────────────────────────────────────────────────────────── */
-  --font-display: "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui,
-    Roboto, "Helvetica Neue", Arial, sans-serif;
-  /* 13px as in VS Code; phones get 14px, see below. */
-  --font-ui: 13px;
-  --font-code: Consolas, "Roboto Mono", "SF Mono", Menlo, "Courier New",
-    monospace;
-
-  /* ── Buttons ───────────────────────────────────────────────────────────── */
-  --btn-primary: #0078d4;
-  --btn-primary-hover: #026ec1;
-  --btn-primary-fg: #ffffff;
-  --btn-face: #313131;
-  --btn-border: #454545;
-  --btn-hover: #3c3c3c;
-  --focus-border: #0078d4;
-  /* Toolbar buttons, list rows, a checked option. */
-  --tool-hover: rgba(90, 93, 94, 0.31);
-  --row-hover: #2a2d2e;
-  --option-active: rgba(36, 137, 219, 0.32);
-  --field-bg: #313131;
-  --field-border: #454545;
-  --widget-border: #454545;
-  --widget-shadow: rgba(0, 0, 0, 0.36);
-
-  /* ── Legacy aliases onto the MD3 roles ─────────────────────────────────── */
-  --w-face: var(--md-secondary-container);
-  --w-face-fg: var(--md-on-secondary-container);
-  --w-light: var(--md-surface-container-high);
-  --w-field: var(--md-surface-container-highest);
-  --w-title: transparent;
-  --title-fg: var(--md-on-surface);
-  --accent: var(--md-primary);
-  --accent-fg: var(--md-on-primary);
-  --accent-hover: color-mix(in srgb, var(--md-primary) 92%, var(--md-on-primary));
-
-  --bevel-out: none;
-  --bevel-in: none;
-  --bevel-etch: none;
-  --hover-bg: color-mix(in srgb, var(--md-secondary-container) 92%, var(--md-on-secondary-container));
-  --hover-shadow: none;
-  --press-bg: color-mix(in srgb, var(--md-secondary-container) 90%, var(--md-on-secondary-container));
-  --press-shadow: none;
-
-  --radius-sm: var(--md-shape-xs);
-  --radius-pill: var(--md-shape-full);
-  --radius-md: var(--md-shape-sm);
-  --radius-lg: var(--md-shape-md);
-  --radius-xl: var(--md-shape-lg);
-
-  --bg-primary: var(--md-surface-container);
-  --bg-secondary: var(--md-surface-container-low);
-  --bg-tertiary: var(--md-surface-container-highest);
-  --bg-elevated: var(--md-surface-container-high);
-  --bg-glass: var(--md-surface-container-low);
-  --bg-glass-hover: var(--md-surface-container);
-  --bg-card: var(--md-surface-container-low);
-  --bg-card-hover: var(--md-surface-container);
-  --bg-modifier-hover: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
-  --bg-modifier-active: color-mix(in srgb, var(--md-on-surface) 12%, transparent);
-
-  --accent-primary: var(--md-primary);
-  --accent-secondary: var(--md-primary);
-  --accent-tertiary: var(--md-tertiary);
-  --accent-deep: var(--md-primary-container);
-  --accent-emerald: var(--md-success);
-  --accent-coral: var(--md-error);
-  --accent-sky: var(--md-tertiary);
-  --accent-amber: var(--md-warning);
-
-  --accent-gradient: var(--md-primary);
-  --accent-gradient-2: var(--md-primary);
-  --accent-gradient-3: var(--md-primary);
-  --accent-glow: transparent;
-  --accent-glow-strong: transparent;
-
-  --success: var(--md-success);
-  --success-fg: var(--md-on-success);
-  --success-hover: color-mix(in srgb, var(--md-success) 92%, var(--md-on-success));
-  --success-glow: transparent;
-  --danger: var(--md-error);
-  --danger-fg: var(--md-on-error);
-  --danger-hover: color-mix(in srgb, var(--md-error) 92%, var(--md-on-error));
-  --warning: var(--md-warning);
-
-  --text-primary: var(--md-on-surface);
-  --text-secondary: var(--md-on-surface-variant);
-  --text-tertiary: var(--md-on-surface-variant);
-  --text-muted: var(--md-outline);
-  --text-link: var(--md-primary);
-
-  --border-subtle: var(--md-outline-variant);
-  --border-medium: var(--md-outline-variant);
-  --border-strong: var(--md-outline);
-  --border-accent: var(--md-primary);
-
-  --shadow-sm: var(--md-elevation-1);
-  --shadow-md: var(--md-elevation-2);
-  --shadow-lg: var(--md-elevation-3);
-  --shadow-xl: none;
-  --shadow-glow: none;
-  --shadow-glow-accent: none;
-
-  --input-bg: var(--md-surface-container-highest);
-  --input-border: var(--md-outline);
-  --input-focus: var(--md-primary);
-  --input-focus-bg: var(--md-surface-container-highest);
-
-  /* Snackbars and plain tooltips sit on the inverse surface. */
-  --floating-bg: var(--md-inverse-surface);
-  --floating-fg: var(--md-inverse-on-surface);
-  --floating-shadow: var(--md-elevation-3);
-  --overlay: rgba(0, 0, 0, 0.5);
-  --scrollbar: var(--md-outline);
+  --font: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Channel codes only: 0 and O must not look alike. */
+  --font-code: "Roboto Mono", ui-monospace, Menlo, Consolas, monospace;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* ── MD3 colour roles: light scheme ──────────────────────────────────────── */
-/* Applied when the OS/browser asks for light and the user has not forced dark
-   with the header toggle, or when the user forced light (html[data-theme]). */
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    .light-scheme();
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    .dark();
   }
 }
 
-:root[data-theme="light"] {
-  .light-scheme();
+:root[data-theme="dark"] {
+  .dark();
 }
 
-.light-scheme() {
+/* --bg is repeated in utils/theme.ts, index.html and manifest.json. */
+.light() {
   color-scheme: light;
-
-  --md-primary: #005fb8;
-  --md-on-primary: #ffffff;
-  --md-primary-container: #d6ebff;
-  --md-on-primary-container: #000000;
-  --md-secondary: #616161;
-  --md-on-secondary: #ffffff;
-  --md-secondary-container: #e5e5e5;
-  --md-on-secondary-container: #3b3b3b;
-  --md-tertiary: #616161;
-  --md-on-tertiary: #ffffff;
-  --md-tertiary-container: #e5e5e5;
-  --md-on-tertiary-container: #3b3b3b;
-  --md-error: #c72e0f;
-  --md-on-error: #ffffff;
-  --md-error-container: #fde7e9;
-  --md-on-error-container: #6e1007;
-  --md-surface: #f8f8f8;
-  --md-surface-dim: #ececec;
-  --md-surface-bright: #ffffff;
-  --md-surface-container-lowest: #ffffff;
-  --md-surface-container-low: #ffffff;
-  --md-surface-container: #f8f8f8;
-  --md-surface-container-high: #ffffff;
-  --md-surface-container-highest: #ececec;
-  --md-on-surface: #3b3b3b;
-  --md-on-surface-variant: #616161;
-  --md-outline: #767676;
-  --md-outline-variant: #e5e5e5;
-  --md-inverse-surface: #ffffff;
-  --md-inverse-on-surface: #3b3b3b;
-  --md-inverse-primary: #005fb8;
-  --md-inverse-error: #c72e0f;
-  --md-success: #2b7d35;
-  --md-on-success: #ffffff;
-  --md-warning: #895503;
-
-  --btn-primary: #005fb8;
-  --btn-primary-hover: #0258a8;
-  --btn-primary-fg: #ffffff;
-  --btn-face: #e5e5e5;
-  --btn-border: #cecece;
-  --btn-hover: #d6d6d6;
-  --focus-border: #005fb8;
-  --tool-hover: rgba(184, 184, 184, 0.31);
-  --row-hover: #f2f2f2;
-  --option-active: #bed6ed;
-  --field-bg: #ffffff;
-  --field-border: #cecece;
-  --widget-border: #cecece;
-  --widget-shadow: rgba(0, 0, 0, 0.16);
+  --bg: #ffffff;
+  --text: #1d211f;
+  --muted: #5d6561;
+  --line: #d9dedb;
+  --soft: #f2f5f3;
+  --soft-hover: #e7ece9;
+  --accent: #0b6b43;
+  --accent-hover: #095937;
+  --on-accent: #ffffff;
+  --error: #b3261e;
+  --warning: #a86200;
+  --raised: #ffffff;
+  --shadow: 0 1px 6px rgba(29, 33, 31, 0.18);
+  --overlay: rgba(29, 33, 31, 0.4);
 }
 
-@media (max-width: 767px) {
-  :root {
-    --font-ui: 14px;
-  }
-}
-
-html,
-body {
-  height: 100%;
+.dark() {
+  color-scheme: dark;
+  --bg: #181b1a;
+  --text: #e4e8e6;
+  --muted: #9ea7a2;
+  --line: #48504c;
+  --soft: #262b29;
+  --soft-hover: #313735;
+  --accent: #7fd6a4;
+  --accent-hover: #98e2b7;
+  --on-accent: #08301c;
+  --error: #f2938c;
+  --warning: #e5b567;
+  --raised: #262b29;
+  --shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
+  --overlay: rgba(0, 0, 0, 0.6);
 }
 
 body {
-  font-family: var(--font-display);
-  font-size: var(--font-ui);
-  line-height: 20px;
-  background: var(--md-surface);
-  color: var(--md-on-surface);
+  font: 400 14px/20px var(--font);
+  background: var(--bg);
+  color: var(--text);
+  overflow-x: hidden;
+}
+
+/* The footer sits at the bottom of the window, or below longer content. */
+#root {
+  display: flex;
+  flex-direction: column;
   min-height: 100vh;
   min-height: 100dvh;
-  -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
 }
 
 button,
 input,
 textarea {
-  font-family: inherit;
-  letter-spacing: inherit;
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  border: none;
+  background: none;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
 }
 
 a {
-  color: var(--text-link);
+  color: var(--accent);
 }
 
 :focus-visible {
-  outline: 1px solid var(--focus-border);
-  outline-offset: -1px;
-}
-
-* {
-  scrollbar-color: var(--scrollbar) transparent;
-}
-
-::selection {
-  background: color-mix(in srgb, var(--md-primary) 35%, transparent);
-  color: inherit;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

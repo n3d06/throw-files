@@ -9,10 +9,10 @@ export type Theme = "light" | "dark";
 
 export const THEME_STORAGE_KEY = "throwmyfile-theme";
 
-/** Browser chrome colour per theme; matches the title bar. */
+/** Browser chrome colour per theme; matches --bg in App.less. */
 const THEME_COLOR: Record<Theme, string> = {
-  dark: "#181818",
-  light: "#f8f8f8",
+  dark: "#181b1a",
+  light: "#ffffff",
 };
 
 const darkQuery = () => window.matchMedia("(prefers-color-scheme: dark)");

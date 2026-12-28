@@ -1,7 +1,7 @@
-// Self-hosted Roboto (the CSP only allows fonts from this origin). Each file is
+// Self-hosted fonts (the CSP only allows fonts from this origin). Each file is
 // split by unicode-range, so browsers fetch only the subsets a page uses.
-import "@fontsource/roboto/400.css";
-import "@fontsource/roboto/500.css";
+import "@fontsource/be-vietnam-pro/400.css";
+import "@fontsource/be-vietnam-pro/500.css";
 import "@fontsource/roboto-mono/500.css";
 import { createRoot } from "react-dom/client";
 import App from "./App";

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AlertCircle, CheckCircle, Info, X } from "lucide-react";
+import { X } from "lucide-react";
 import * as S from "./styles";
 
 const TOAST_DURATION = 5000;
@@ -13,15 +13,8 @@ export interface ToastData {
   type: ToastVariant;
 }
 
-const SNACKBAR_ICONS: Record<ToastVariant, JSX.Element> = {
-  success: <CheckCircle size={20} />,
-  error: <AlertCircle size={20} />,
-  warning: <AlertCircle size={20} />,
-  info: <Info size={20} />,
-};
-
 /**
- * MD3 snackbar: one at a time on the inverse surface. A newer message replaces
+ * One at a time. A newer message replaces
  * the current one (see addToast). The countdown pauses while the pointer or
  * keyboard focus is on it, so it never vanishes mid-read.
  */
@@ -91,10 +84,6 @@ const Snackbar = ({
     >
       {/* Swapped in place with no animation: re-running a fade on every
           message made rapid ones (e.g. repeated Copy) flicker. */}
-      <S.SnackbarContent>
-        <S.SnackbarIcon $type={toast.type} aria-hidden="true">
-          {SNACKBAR_ICONS[toast.type]}
-        </S.SnackbarIcon>
         <S.SnackbarText>
           <S.SnackbarTitle>{toast.title}</S.SnackbarTitle>
           {toast.description && (
@@ -103,7 +92,6 @@ const Snackbar = ({
             </S.SnackbarSupporting>
           )}
         </S.SnackbarText>
-      </S.SnackbarContent>
       <S.SnackbarClose onClick={() => setLeaving(true)} aria-label="Dismiss">
         <X size={20} />
       </S.SnackbarClose>

@@ -29,18 +29,15 @@ const TableScroll = styled.div`
   th,
   td {
     padding: 8px 10px;
-    border: 1px solid var(--md-outline-variant);
+    border-bottom: 1px solid var(--line);
     text-align: left;
     vertical-align: top;
   }
 
   th {
-    font-weight: 600;
+    font-weight: 500;
   }
 
-  thead {
-    background: var(--md-surface-container-high);
-  }
 `;
 
 const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
@@ -236,7 +233,8 @@ const Page = styled.div`
   display: flex;
   justify-content: center;
   gap: 48px;
-  padding: 72px 16px 72px;
+  flex: 1;
+  padding: 24px 20px 72px;
 `;
 
 const Outline = styled.nav`
@@ -244,53 +242,49 @@ const Outline = styled.nav`
 
   @media (min-width: 960px) {
     position: sticky;
-    top: 72px;
+    top: 32px;
     align-self: flex-start;
     display: flex;
     flex-direction: column;
     width: 176px;
-    border-left: 1px solid var(--md-outline-variant);
   }
 
   a {
     padding: 4px 12px;
-    color: var(--md-on-surface-variant);
+    color: var(--muted);
     text-decoration: none;
   }
 
   a:hover {
-    background: var(--row-hover);
-    color: var(--md-on-surface);
+    color: var(--text);
   }
 `;
 
-/** Set like VS Code's Markdown preview. */
 const Article = styled.main`
   flex: 1;
   min-width: 0;
   max-width: 680px;
-  font-size: 14px;
-  line-height: 22px;
+  font-size: 15px;
+  line-height: 25px;
 
   h1 {
     margin-top: 16px;
-    font-size: 26px;
-    line-height: 34px;
-    font-weight: 600;
+    font-size: 32px;
+    line-height: 40px;
+    letter-spacing: -0.02em;
+    font-weight: 500;
   }
 
   section {
-    margin-top: 32px;
-    scroll-margin-top: 64px;
+    margin-top: 40px;
+    scroll-margin-top: 24px;
   }
 
   h2 {
     margin-bottom: 12px;
-    padding-bottom: 6px;
-    border-bottom: 1px solid var(--md-outline-variant);
     font-size: 18px;
     line-height: 24px;
-    font-weight: 600;
+    font-weight: 500;
   }
 
   p + p,
@@ -303,13 +297,13 @@ const Article = styled.main`
   }
 
   strong {
-    font-weight: 600;
+    font-weight: 500;
   }
 
   code {
     padding: 1px 4px;
     border-radius: 3px;
-    background: var(--md-surface-container-highest);
+    background: var(--soft);
     font-family: var(--font-code);
     font-size: 13px;
   }
@@ -328,14 +322,15 @@ const Back = styled(Link)`
 `;
 
 const Updated = styled.p`
-  color: var(--md-on-surface-variant);
+  color: var(--muted);
 `;
 
 /** The whole policy in four lines. */
 const Summary = styled.dl`
   margin-top: 20px;
-  background: var(--md-surface-container-high);
-  border: 1px solid var(--md-outline-variant);
+  padding: 12px 8px;
+  border-radius: 24px;
+  background: var(--soft);
 
   > div {
     display: flex;
@@ -343,13 +338,9 @@ const Summary = styled.dl`
     padding: 10px 14px;
   }
 
-  > div + div {
-    border-top: 1px solid var(--md-outline-variant);
-  }
-
   dt {
     flex: 0 0 72px;
-    font-weight: 600;
+    font-weight: 500;
   }
 
   dd {

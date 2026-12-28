@@ -144,7 +144,7 @@ export const Modal = ({
           <Header>
             <Title id="modal-title">{title}</Title>
             <CloseBtn onClick={onClose} aria-label="Close">
-              <X size={16} />
+              <X size={18} />
             </CloseBtn>
           </Header>
         )}
@@ -159,8 +159,8 @@ export const Modal = ({
 const Overlay = styled.div<{ $closing: boolean }>`
   animation: ${(p) =>
     p.$closing
-      ? css`${fadeOut} ${CLOSE_MS}ms var(--md-ease-emphasized-accelerate) both`
-      : css`${fadeIn} 0.2s var(--md-ease-standard) both`};
+      ? css`${fadeOut} ${CLOSE_MS}ms var(--ease) both`
+      : css`${fadeIn} 0.2s var(--ease) both`};
   pointer-events: ${(p) => (p.$closing ? "none" : "auto")};
   position: fixed;
   inset: 0;
@@ -172,16 +172,15 @@ const Overlay = styled.div<{ $closing: boolean }>`
   background: var(--overlay);
 `;
 
-/** A floating widget: title row, body, button row. */
+/** Title row, body, button row. */
 const Box = styled.div<{ $closing: boolean }>`
   animation: ${(p) =>
     p.$closing
-      ? css`${dropOut} ${CLOSE_MS}ms var(--md-ease-emphasized-accelerate) both`
-      : css`${popIn} 0.4s var(--md-ease-emphasized-decelerate) both`};
-  background: var(--md-surface-container-high);
-  color: var(--md-on-surface);
-  box-shadow: var(--md-elevation-3);
-  border-radius: var(--md-shape-xl);
+      ? css`${dropOut} ${CLOSE_MS}ms var(--ease) both`
+      : css`${popIn} 0.4s var(--ease) both`};
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  border-radius: 24px;
   overflow: hidden;
   min-width: min(280px, 100%);
   /* Keep a tall dialog inside the viewport and let the body scroll instead. */
@@ -195,54 +194,42 @@ const Header = styled.div`
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 6px 6px 0 16px;
+  padding: 12px 12px 0 24px;
   flex-shrink: 0;
 `;
 
 const Title = styled.h2`
-  font-weight: 400;
-  font-size: 13px;
-  line-height: 32px;
-  color: var(--md-on-surface);
-  display: flex;
-  align-items: center;
-  gap: 12px;
+  min-width: 0;
+  font-weight: 500;
+  font-size: 16px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
 `;
 
-/** A toolbar button. */
 const CloseBtn = styled.button`
   flex-shrink: 0;
-  width: 28px;
-  height: 28px;
-  border-radius: 5px;
-  border: none;
-  background: transparent;
-  color: var(--md-on-surface);
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--muted);
 
   &:hover {
-    background: var(--tool-hover);
-  }
-
-  @media (pointer: coarse) {
-    width: 40px;
-    height: 40px;
+    background: var(--soft-hover);
+    color: var(--text);
   }
 `;
 
 const Body = styled.div`
-  padding: 12px 16px 16px;
-  font-size: var(--font-ui);
-  line-height: 20px;
-  color: var(--md-on-surface);
+  padding: 12px 24px 24px;
   overflow-y: auto;
   flex: 1;
 `;
 
 const Footer = styled.div`
-  padding: 0 16px 16px;
+  padding: 0 24px 24px;
   display: flex;
   justify-content: flex-end;
   gap: 8px;

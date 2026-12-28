@@ -15,15 +15,7 @@ import {
   Check,
   Copy,
   Download,
-  LogOut,
-  Paperclip,
-  QrCode as QrIcon,
-  RefreshCw,
-  Send,
-  Share2,
-  Type,
   Upload,
-  Users,
   X,
 } from "lucide-react";
 import { Modal } from "../../components/modal";
@@ -82,7 +74,7 @@ import type { TransferPath } from "../../utils/throw-file-upload";
 import * as S from "./styles";
 import { SnackbarHost, type ToastData, type ToastVariant } from "./snackbar";
 import { QrCode, QrModal } from "./qr-modal";
-import { STATUS_SLOT_ID } from "../../components/header";
+import { STATUS_SLOT_ID, Wordmark } from "../../components/header";
 
 const FRONTEND_URL: string =
   (window as { ENV?: { REACT_APP_FRONTEND_URL?: string } }).ENV
@@ -179,15 +171,8 @@ interface ReceiveBuffer {
   hasher?: ChunkHasher;
 }
 
-const SEND_TABS = [
-  { key: "files", label: "Send files" },
-  { key: "text", label: "Send text" },
-] as const;
-
-/** Modal focuses its first control when it opens; typing should start here instead. */
-const focusTextArea = (el: HTMLTextAreaElement | null) => {
-  if (el) setTimeout(() => el.focus(), 20);
-};
+/** A phone or tablet: no Shift+Enter, and nothing to drag files from. */
+const isTouch = () => window.matchMedia("(pointer: coarse)").matches;
 
 const MODES: { key: TransferMode; label: string; hint: string }[] = [
   {
@@ -293,9 +278,6 @@ export const Home = memo(() => {
   const [sentFiles, setSentFiles] = useState<SentFile[]>([]);
   const [toasts, setToasts] = useState<ToastData[]>([]);
   const [showMode, setShowMode] = useState(false);
-  const [showText, setShowText] = useState(false);
-  const [sendTab, setSendTab] = useState<"files" | "text">("files");
-  const [sendMenuOpen, setSendMenuOpen] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const [copied, setCopied] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -506,7 +488,6 @@ export const Home = memo(() => {
     setConnectedUsers(0);
     setJoinedChannel(null);
     setCode("");
-    setSendMenuOpen(false);
     window.history.replaceState({}, "", window.location.pathname);
   }, [probe]);
 
@@ -575,13 +556,15 @@ export const Home = memo(() => {
     socket.emit("text", { id, text });
     addMessage({ id, text, at: Date.now(), direction: "send" });
     setTextDraft("");
-    setShowText(false);
   }, [textDraft, addToast, readyToSend, addMessage]);
 
   const handleTextKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
-      // Enter alone adds a newline; Ctrl/Cmd+Enter sends.
-      if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      // Enter sends, Shift+Enter adds a line. On touch keyboards, which have no
+      // Shift+Enter, it adds a line and the button sends. An Enter that ends an
+      // IME composition only picks the word.
+      if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+      if (event.ctrlKey || event.metaKey || (!event.shiftKey && !isTouch())) {
         event.preventDefault();
         sendText();
       }
@@ -1358,56 +1341,16 @@ export const Home = memo(() => {
   // QR code flash by.
   const showChannelQr = !waiting || connectedUsers > 0 || offline;
 
-  // The send menu closes on Escape and on a click anywhere else.
-  const sendMenuRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!sendMenuOpen) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setSendMenuOpen(false);
-    };
-    const onDown = (event: PointerEvent) => {
-      if (!sendMenuRef.current?.contains(event.target as Node)) setSendMenuOpen(false);
-    };
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onDown);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", onDown);
-    };
-  }, [sendMenuOpen]);
+  const landing = joinedChannel === null;
+  // The start page shows the big logo, so the header leaves its own out.
+  useLayoutEffect(() => {
+    document.documentElement.toggleAttribute("data-landing", landing);
+    return () => document.documentElement.removeAttribute("data-landing");
+  }, [landing]);
 
-  // The text composer: in the tab on wide screens, in a dialog on phones.
-  const textArea = (
-    <S.TextArea
-      ref={focusTextArea}
-      value={textDraft}
-      onChange={(e) => setTextDraft(e.target.value)}
-      onKeyDown={handleTextKeyDown}
-      placeholder="Text or link"
-      aria-label="Text or link"
-      rows={6}
-      spellCheck="false"
-    />
-  );
-  const textActions = (
-    <>
-      <S.TextHint $over={textDraft.length > MAX_TEXT_CHARS}>
-        {textDraft.length > MAX_TEXT_CHARS
-          ? `${textDraft.length.toLocaleString("en-US")} / ${MAX_TEXT_CHARS.toLocaleString("en-US")} characters`
-          : hasPeer
-            ? "Ctrl + Enter to send"
-            : "Waiting for another device"}
-      </S.TextHint>
-      <Button
-        variant="primary"
-        onClick={sendText}
-        disabled={!hasPeer || textSendProblem(textDraft) !== null}
-      >
-        <Send size={16} />
-        Send
-      </Button>
-    </>
-  );
+  const codeReady = isValidChannelCode(code);
+  const hasDraft = textDraft.trim() !== "";
+  const tooLong = textDraft.length > MAX_TEXT_CHARS;
 
   const unsaved = readyFiles.filter((f) => !f.savedToDisk);
   // Everything that is done, newest first. The sort is stable and each list is
@@ -1416,23 +1359,21 @@ export const Home = memo(() => {
     ...readyFiles.map((file) => ({
       at: file.at,
       node: (
-        <S.Card key={file.id}>
+        <S.Row key={file.id}>
           <Download aria-label="Received" />
-          <S.CardBody>
-            <S.CardTitle title={file.name}>{file.name}</S.CardTitle>
-            <S.CardMeta>
+          <S.RowBody>
+            <S.RowTitle title={file.name}>{file.name}</S.RowTitle>
+            <S.RowMeta>
               {formatFileSize(file.size)} · {file.savedToDisk ? "Saved" : "Received"}
-            </S.CardMeta>
-          </S.CardBody>
+            </S.RowMeta>
+          </S.RowBody>
           {!file.savedToDisk && (
-            <S.FilledIconButton
-              type="button"
+            <Button
               onClick={() => saveFile(file)}
-              title="Save"
               aria-label={`Save ${file.name}`}
             >
-              <Download />
-            </S.FilledIconButton>
+              Save
+            </Button>
           )}
           <S.IconButton
             type="button"
@@ -1455,18 +1396,18 @@ export const Home = memo(() => {
               />
             </S.ReadyPreview>
           )}
-        </S.Card>
+        </S.Row>
       ),
     })),
     ...sentFiles.map((file) => ({
       at: file.at,
       node: (
-        <S.Card key={file.id}>
+        <S.Row key={file.id}>
           <Upload aria-label="Sent" />
-          <S.CardBody>
-            <S.CardTitle title={file.name}>{file.name}</S.CardTitle>
-            <S.CardMeta>{formatFileSize(file.size)} · Sent</S.CardMeta>
-          </S.CardBody>
+          <S.RowBody>
+            <S.RowTitle title={file.name}>{file.name}</S.RowTitle>
+            <S.RowMeta>{formatFileSize(file.size)} · Sent</S.RowMeta>
+          </S.RowBody>
           <S.IconButton
             type="button"
             onClick={() =>
@@ -1477,13 +1418,13 @@ export const Home = memo(() => {
           >
             <X />
           </S.IconButton>
-        </S.Card>
+        </S.Row>
       ),
     })),
     ...messages.map((message) => ({
       at: message.at,
       node: (
-        <S.Card key={message.id}>
+        <S.Row key={message.id}>
           {message.direction === "send" ? (
             <Upload aria-label="Sent text" />
           ) : (
@@ -1495,7 +1436,6 @@ export const Home = memo(() => {
             onClick={() => void copyMessage(message)}
             title="Copy text"
             aria-label="Copy text"
-            $success={copiedMessageId === message.id}
           >
             {copiedMessageId === message.id ? <Check /> : <Copy />}
           </S.IconButton>
@@ -1507,13 +1447,10 @@ export const Home = memo(() => {
           >
             <X />
           </S.IconButton>
-        </S.Card>
+        </S.Row>
       ),
     })),
   ].sort((a, b) => b.at - a.at);
-  const empty =
-    offers.length + transfers.length + history.length === 0;
-
   return (
     <S.HomeComponent
       onDragEnter={handleDragEnter}
@@ -1541,22 +1478,16 @@ export const Home = memo(() => {
         width={880}
         footer={
           viewing && (
-            <S.ModalFooter>
-              <Button variant="text" onClick={() => setViewingId(null)}>
-                Close
-              </Button>
-              <Button variant="primary" onClick={() => saveFile(viewing)}>
-                <Download size={16} />
-                Save
-              </Button>
-            </S.ModalFooter>
+            <Button variant="primary" onClick={() => saveFile(viewing)}>
+              Save
+            </Button>
           )
         }
       >
         {viewing?.previewUrl && (
           <S.ImageViewer>
             <img src={viewing.previewUrl} alt={viewing.name} />
-            <S.ImageViewerMeta>{formatFileSize(viewing.size)}</S.ImageViewerMeta>
+            <figcaption>{formatFileSize(viewing.size)}</figcaption>
           </S.ImageViewer>
         )}
       </Modal>
@@ -1576,7 +1507,7 @@ export const Home = memo(() => {
           >
             <S.StatusDot $tone={status.tone} aria-hidden="true" />
             <span role="status">{status.label}</span>
-            {offline && <RefreshCw size={14} aria-label="Retry" />}
+            {offline && " · Retry"}
           </S.StatusPill>,
           statusSlot,
         )}
@@ -1587,12 +1518,12 @@ export const Home = memo(() => {
         title="Transfer mode"
         width={400}
       >
-        <S.ModeRow>
-          <S.SegmentedButton role="radiogroup" aria-label="Transfer mode">
+        <>
+          <S.Modes role="radiogroup" aria-label="Transfer mode">
             {MODES.map((option) => {
               const selected = transferMode === option.key;
               return (
-                <S.Segment
+                <S.Mode
                   key={option.key}
                   type="button"
                   role="radio"
@@ -1601,291 +1532,179 @@ export const Home = memo(() => {
                   disabled={option.key !== "relay" && !supportsP2P()}
                   onClick={() => setTransferMode(option.key)}
                 >
-                  {selected && <Check size={18} aria-hidden="true" />}
                   {option.label}
-                </S.Segment>
+                </S.Mode>
               );
             })}
-          </S.SegmentedButton>
+          </S.Modes>
           <S.ModeHint>{MODES.find((m) => m.key === transferMode)?.hint}</S.ModeHint>
           {probeText && <S.ModeHint>{probeText}</S.ModeHint>}
           {probeDetail && <S.ModeHint>{probeDetail}</S.ModeHint>}
-        </S.ModeRow>
+        </>
       </Modal>
 
-      <Modal
-        visible={showText && joinedChannel !== null}
-        onClose={() => setShowText(false)}
-        title="Send text"
-        width={480}
-        footer={
-          <S.ModalFooter>
-            {textActions}
-          </S.ModalFooter>
-        }
-      >
-        {textArea}
-      </Modal>
-
-      <S.MainContainer
-        id="main-content"
-        role="main"
-        tabIndex={-1}
-        $joined={joinedChannel !== null && !waiting}
-        $waiting={waiting}
-      >
-        {joinedChannel ? (
-          <S.Sidebar $waiting={waiting}>
+      <S.Main id="main-content" tabIndex={-1} $landing={landing}>
+        {landing ? (
+          <>
+            <S.Logo aria-hidden="true">
+              <Wordmark />
+            </S.Logo>
+            <S.Tagline>Send files straight to another device</S.Tagline>
+            <S.CodeInput
+              id="channel-code-input"
+              onChange={handleCodeChange}
+              onKeyDown={handleCodeKeyDown}
+              placeholder="Code from your other device"
+              aria-label="Channel code"
+              value={code}
+              maxLength={CHANNEL_CODE_LENGTH}
+              autoComplete="off"
+              autoCapitalize="characters"
+              autoCorrect="off"
+              spellCheck="false"
+              enterKeyHint="go"
+            />
+            {/* The first device has no code to type: starting a channel is the
+                default until there is a complete code to join. */}
+            <S.Actions>
+              <Button
+                variant={codeReady ? "primary" : "secondary"}
+                onClick={() => joinChannel(code)}
+                disabled={!codeReady}
+              >
+                Join
+              </Button>
+              <Button
+                variant={codeReady ? "secondary" : "primary"}
+                onClick={handleGenerate}
+              >
+                New channel
+              </Button>
+            </S.Actions>
+            <S.Note>No account. Nothing stored.</S.Note>
+          </>
+        ) : (
+          <>
             {waiting ? (
-              <S.Intro>
-                <h1>
+              <>
+                <S.Title>
                   {offline
                     ? "Can't connect"
                     : connectedUsers === 0
                       ? "Connecting…"
                       : "Open this channel on your other device"}
-                </h1>
+                </S.Title>
                 {offline ? (
-                  <p>Check your network, then press Offline at the top to retry.</p>
+                  <S.Subtitle>Check your network, then press Retry at the top.</S.Subtitle>
                 ) : (
                   connectedUsers > 0 && (
-                    <p>Scan the QR code, or enter this code at {new URL(shareUrl).host}</p>
+                    <S.Subtitle>
+                      Scan the QR code, or enter this code at {new URL(shareUrl).host}
+                    </S.Subtitle>
                   )
                 )}
-              </S.Intro>
+                {showChannelQr && (
+                  <S.QrBox>
+                    <QrCode value={shareUrl} joinSignal={peerJoinCount} />
+                  </S.QrBox>
+                )}
+              </>
             ) : (
               <S.VisuallyHidden as="h1">Channel {joinedChannel}</S.VisuallyHidden>
             )}
-            <S.ChannelCard
-              type="button"
-              onClick={copyCode}
-              title="Copy code"
-            >
-              <S.ChannelCode key={joinedChannel}>{joinedChannel}</S.ChannelCode>
-              {copied && (
-                <S.Copied>
-                  <Check size={20} aria-hidden="true" />
-                </S.Copied>
-              )}
-              {connectionState === "open" && (
-                <S.DeviceCount title="Devices on this channel">
-                  <Users size={20} aria-hidden="true" />
-                  {connectedUsers}
-                  <S.VisuallyHidden> devices</S.VisuallyHidden>
-                </S.DeviceCount>
-              )}
-            </S.ChannelCard>
-            {/* Once joined, phones have the toolbar at the bottom instead. */}
-            <S.SidebarExtras $waiting={waiting}>
-              {showChannelQr && (
+
+            <S.ChannelCode type="button" onClick={copyCode} title="Copy code">
+              {joinedChannel}
+              {copied && <Check size={24} aria-hidden="true" />}
+            </S.ChannelCode>
+            <S.Links>
+              {!waiting && (
                 <>
-                  <QrCode value={shareUrl} joinSignal={peerJoinCount} />
-                  <S.SidebarLink>{shareUrl.replace(/^https?:\/\//, "")}</S.SidebarLink>
+                  {connectionState === "open" && (
+                    <span>
+                      {connectedUsers} {connectedUsers === 1 ? "device" : "devices"}
+                    </span>
+                  )}
+                  <S.TextButton type="button" onClick={() => setShowQr(true)}>
+                    QR code
+                  </S.TextButton>
                 </>
               )}
-              <S.SidebarButton type="button" onClick={shareLink}>
-                <Share2 aria-hidden="true" />
+              <S.TextButton type="button" onClick={shareLink}>
                 Share link
-              </S.SidebarButton>
-              <S.SidebarButton
+              </S.TextButton>
+              <S.TextButton
                 type="button"
                 onClick={leaveChannel}
                 disabled={transferring}
                 title={transferring ? "Cancel the transfers to leave" : undefined}
               >
-                <LogOut aria-hidden="true" />
-                Leave channel
-              </S.SidebarButton>
-            </S.SidebarExtras>
-          </S.Sidebar>
-        ) : (
-          <>
-            <S.Intro>
-              <h1>Send files straight to another device</h1>
-              <p>No account. Nothing stored.</p>
-            </S.Intro>
-            <S.JoinCard>
-              <S.StyledInput
-                id="channel-code-input"
-                onChange={handleCodeChange}
-                onKeyDown={handleCodeKeyDown}
-                placeholder="Channel code"
-                aria-label="Channel code"
-                value={code}
-                maxLength={CHANNEL_CODE_LENGTH}
-                autoComplete="off"
-                autoCapitalize="characters"
-                autoCorrect="off"
-                spellCheck="false"
-                enterKeyHint="go"
-              />
-              {/* The first device has no code to type: starting a channel is the
-                  default until there is a complete code to join. */}
-              <Button
-                variant={isValidChannelCode(code) ? "primary" : "secondary"}
-                onClick={() => joinChannel(code)}
-                disabled={!isValidChannelCode(code)}
-              >
-                Join
-              </Button>
-              <Button
-                variant={isValidChannelCode(code) ? "secondary" : "primary"}
-                onClick={handleGenerate}
-              >
-                New channel
-              </Button>
-            </S.JoinCard>
-          </>
-        )}
+                Leave
+              </S.TextButton>
+            </S.Links>
 
-        <S.Content>
-          {joinedChannel && !waiting && (
-            <S.BottomBar>
-              {/* Wide screens: tabs, with the panel below. Phones get the send button. */}
-              <S.SendTabs role="tablist" aria-label="What to send">
-                {SEND_TABS.map((tab, i) => (
-                  <S.SendTab
-                    key={tab.key}
-                    id={`send-tab-${tab.key}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={sendTab === tab.key}
-                    aria-controls="send-panel"
-                    tabIndex={sendTab === tab.key ? 0 : -1}
-                    $active={sendTab === tab.key}
-                    onClick={() => setSendTab(tab.key)}
-                    onKeyDown={(event) => {
-                      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-                      event.preventDefault();
-                      const next = SEND_TABS[(i + 1) % SEND_TABS.length];
-                      setSendTab(next.key);
-                      document.getElementById(`send-tab-${next.key}`)?.focus();
-                    }}
-                  >
-                    {tab.label}
-                  </S.SendTab>
-                ))}
-              </S.SendTabs>
-              <S.Toolbar role="toolbar" aria-label="Channel">
-                <S.IconButton
-                  type="button"
-                  onClick={() => setShowQr(true)}
-                  title="Show QR code"
-                  aria-label="Show QR code"
-                >
-                  <QrIcon />
-                </S.IconButton>
-                <S.IconButton
-                  type="button"
-                  onClick={shareLink}
-                  title="Share link"
-                  aria-label="Share link"
-                >
-                  <Share2 />
-                </S.IconButton>
-                <S.IconButton
-                  type="button"
-                  onClick={leaveChannel}
-                  disabled={transferring}
-                  title={transferring ? "Cancel the transfers to leave" : "Leave channel"}
-                  aria-label="Leave channel"
-                >
-                  <LogOut />
-                </S.IconButton>
-              </S.Toolbar>
-              <S.SendMenu ref={sendMenuRef}>
-                {sendMenuOpen && (
-                  <S.SendMenuItems id="send-menu">
-                    <S.SendMenuItem
-                      type="button"
-                      onClick={() => {
-                        setSendMenuOpen(false);
-                        if (readyToSend()) openFilePicker();
-                      }}
-                    >
-                      <Paperclip aria-hidden="true" />
-                      Files
-                    </S.SendMenuItem>
-                    <S.SendMenuItem
-                      type="button"
-                      onClick={() => {
-                        setSendMenuOpen(false);
-                        if (readyToSend()) setShowText(true);
-                      }}
-                    >
-                      <Type aria-hidden="true" />
-                      Text
-                    </S.SendMenuItem>
-                  </S.SendMenuItems>
-                )}
-                <S.SendFab
-                  type="button"
-                  onClick={() => {
-                    setToasts([]); // the snackbar would cover the menu
-                    setSendMenuOpen((open) => !open);
-                  }}
-                  aria-expanded={sendMenuOpen}
-                  aria-controls="send-menu"
-                  title={sendMenuOpen ? "Close" : "Send"}
-                  aria-label={sendMenuOpen ? "Close" : "Send"}
-                  $open={sendMenuOpen}
-                >
-                  {sendMenuOpen ? <X /> : <Send />}
-                </S.SendFab>
-              </S.SendMenu>
-            </S.BottomBar>
-          )}
-          {joinedChannel && !waiting && (
-            <S.SendPanel
-              id="send-panel"
-              role="tabpanel"
-              aria-labelledby={`send-tab-${sendTab}`}
-            >
-              {sendTab === "files" ? (
-                <S.FilesPanel>
+            {!waiting && (
+              <>
+                <S.TextArea
+                  value={textDraft}
+                  onChange={(e) => setTextDraft(e.target.value)}
+                  onKeyDown={handleTextKeyDown}
+                  placeholder={isTouch() ? "Type text or a link" : "Type text or a link, or drop files here"}
+                  aria-label="Text or link"
+                  rows={Math.min(8, textDraft.split("\n", 8).length)}
+                  spellCheck="false"
+                />
+                <S.Actions>
                   <Button
-                    variant="primary"
-                    disabled={!hasPeer}
+                    variant={hasDraft ? "secondary" : "primary"}
                     onClick={() => {
                       if (readyToSend()) openFilePicker();
                     }}
+                    disabled={!hasPeer}
                   >
-                    Choose files…
+                    Choose files
                   </Button>
-                  <S.CardMeta>
-                    {hasPeer
-                      ? "or drop or paste them anywhere on this page"
-                      : "Waiting for another device"}
-                  </S.CardMeta>
-                </S.FilesPanel>
-              ) : (
-                <>
-                  {textArea}
-                  <S.ModalFooter>{textActions}</S.ModalFooter>
-                </>
-              )}
-            </S.SendPanel>
-          )}
+                  <Button
+                    variant={hasDraft ? "primary" : "secondary"}
+                    onClick={sendText}
+                    disabled={!hasPeer || textSendProblem(textDraft) !== null}
+                  >
+                    Send text
+                  </Button>
+                </S.Actions>
+                {tooLong ? (
+                  <S.Note $error>
+                    {textDraft.length.toLocaleString("en-US")} of{" "}
+                    {MAX_TEXT_CHARS.toLocaleString("en-US")} characters. Send it as a file
+                    instead.
+                  </S.Note>
+                ) : (
+                  !hasPeer && <S.Note>Waiting for another device</S.Note>
+                )}
+              </>
+            )}
+          </>
+        )}
 
+        <S.Lists>
           {/* Announced to screen readers: files wait here for a yes or no. */}
-          <S.CardList aria-label="Incoming files" aria-live="polite">
+          <div aria-label="Incoming files" aria-live="polite">
             {offers.map((offer) => (
-              <S.Card key={offer.id}>
+              <S.Row key={offer.id}>
                 <Download aria-hidden="true" />
-                <S.CardBody>
-                  <S.CardTitle title={offer.name}>
+                <S.RowBody>
+                  <S.RowTitle title={offer.name}>
                     {offer.batch ? `${offer.batch.count} files` : offer.name}
-                  </S.CardTitle>
-                  <S.CardMeta>
+                  </S.RowTitle>
+                  <S.RowMeta>
                     {formatFileSize(offer.batch?.size ?? offer.size)}
                     {(offer.batch ? canSaveToFolder() : canSaveToDisk())
                       ? " · choose where to save"
                       : " · kept in this tab"}
-                  </S.CardMeta>
-                </S.CardBody>
+                  </S.RowMeta>
+                </S.RowBody>
                 <S.OfferActions>
                   <Button
-                    type="button"
                     onClick={() => declineOffer(offer)}
                     disabled={accepting}
                     aria-label={`Decline ${offer.name}`}
@@ -1893,7 +1712,6 @@ export const Home = memo(() => {
                     Decline
                   </Button>
                   <Button
-                    type="button"
                     variant="primary"
                     onClick={() => void acceptOffer(offer)}
                     disabled={accepting}
@@ -1902,11 +1720,11 @@ export const Home = memo(() => {
                     Accept
                   </Button>
                 </S.OfferActions>
-              </S.Card>
+              </S.Row>
             ))}
-          </S.CardList>
+          </div>
 
-          <S.CardList aria-label="Transfers">
+          <div aria-label="Transfers">
             {transfers.map((transfer) => {
               const receiving = transfer.direction === "receive";
               const percent =
@@ -1929,16 +1747,14 @@ export const Home = memo(() => {
                 left,
               ].filter(Boolean);
               return (
-                <S.Card key={transfer.id}>
-                  {transfer.bytes === 0 ? (
-                    <S.CircularProgress aria-hidden="true" />
-                  ) : receiving ? (
+                <S.Row key={transfer.id}>
+                  {receiving ? (
                     <Download aria-label="Receiving" />
                   ) : (
                     <Upload aria-label="Sending" />
                   )}
-                  <S.CardBody>
-                    <S.CardTitle title={transfer.name}>{transfer.name}</S.CardTitle>
+                  <S.RowBody>
+                    <S.RowTitle title={transfer.name}>{transfer.name}</S.RowTitle>
                     {transfer.bytes > 0 && (
                       <S.ProgressTrack
                         role="progressbar"
@@ -1950,8 +1766,8 @@ export const Home = memo(() => {
                         <S.ProgressFill style={{ width: `${percent}%` }} />
                       </S.ProgressTrack>
                     )}
-                    <S.CardMeta>{meta.join(" · ")}</S.CardMeta>
-                  </S.CardBody>
+                    <S.RowMeta>{meta.join(" · ")}</S.RowMeta>
+                  </S.RowBody>
                   <S.IconButton
                     type="button"
                     onClick={() => cancelTransfer(transfer)}
@@ -1960,43 +1776,29 @@ export const Home = memo(() => {
                   >
                     <X />
                   </S.IconButton>
-                </S.Card>
+                </S.Row>
               );
             })}
-          </S.CardList>
+          </div>
 
-          <S.CardList aria-label="Files and messages" aria-live="polite">
+          <div aria-label="Files and messages" aria-live="polite">
             {/* Where files can't go straight to a folder, one click saves them all. */}
             {unsaved.length > 1 && (
               <S.SaveAll>
-                <Button variant="text" onClick={() => unsaved.forEach(saveFile)}>
-                  <Download size={18} />
+                <Button onClick={() => unsaved.forEach(saveFile)}>
                   Save all ({unsaved.length})
                 </Button>
               </S.SaveAll>
             )}
             {history.map((row) => row.node)}
-          </S.CardList>
-
-          {empty && !waiting && (
-            <S.Hint $phoneOnly={Boolean(joinedChannel) && hasPeer}>
-              {!joinedChannel
-                ? "Type the code from your other device, or start a new channel."
-                : hasPeer
-                  ? "Press the send button to send files or text."
-                  : "Open this channel on another device to start."}
-            </S.Hint>
-          )}
-        </S.Content>
-      </S.MainContainer>
+          </div>
+        </S.Lists>
+      </S.Main>
 
       <Footer />
 
       {isDragging && (
-        <S.DropOverlay aria-hidden="true">
-          <Upload size={32} />
-          Drop to send
-        </S.DropOverlay>
+        <S.DropOverlay aria-hidden="true">Drop to send</S.DropOverlay>
       )}
 
       <input

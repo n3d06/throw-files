@@ -1,36 +1,35 @@
-import styled from "styled-components";
-import { InputHTMLAttributes } from "react";
+import styled, { css } from "styled-components";
 
-interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
-  "aria-label"?: string;
-  "aria-describedby"?: string;
-}
-
-export const Input = (props: InputProps) => <StyledInput {...props} />;
-
-/** Input box: 1px border, blue when focused. */
-const StyledInput = styled.input`
+/** The one field on the page: a round outline that lifts a little in use. */
+export const field = css`
   width: 100%;
-  box-sizing: border-box;
-  background: var(--field-bg);
-  border: none;
-  box-shadow: inset 0 0 0 1px var(--field-border);
-  color: var(--md-on-surface);
-  caret-color: var(--md-primary);
-  border-radius: var(--md-shape-xs);
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  background: var(--bg);
   font-size: 16px; /* below 16px iOS zooms in on focus */
   line-height: 24px;
-  padding: 0 8px;
-  outline: none;
-  transition: box-shadow 0.15s var(--md-ease-standard);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
 
   &::placeholder {
-    color: var(--md-on-surface-variant);
+    color: var(--muted);
+    opacity: 1;
   }
 
-  &:focus,
-  &:focus-visible {
-    outline: none;
-    box-shadow: inset 0 0 0 1px var(--focus-border);
+  &:hover {
+    box-shadow: var(--shadow);
   }
+
+  &:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: var(--shadow);
+  }
+`;
+
+export const Input = styled.input`
+  ${field}
+  height: 52px;
+  padding: 0 24px;
 `;

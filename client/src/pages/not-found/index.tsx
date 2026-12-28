@@ -26,18 +26,20 @@ const Container = styled.main`
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  padding: 26vh 16px 56px;
+  flex: 1;
+  padding: 18vh 16px 56px;
   text-align: center;
 
   h1 {
-    font-size: 26px;
-    line-height: 34px;
-    font-weight: 600;
+    font-size: 28px;
+    line-height: 36px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
   }
 
   p {
-    margin-bottom: 12px;
-    color: var(--md-on-surface-variant);
+    margin-bottom: 16px;
+    color: var(--muted);
   }
 `;
 
