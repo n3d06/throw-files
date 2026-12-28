@@ -193,14 +193,18 @@ const MODES: { key: TransferMode; label: string; hint: string }[] = [
   {
     key: "auto",
     label: "Auto",
-    hint: "Direct between devices when possible, otherwise through the server.",
+    hint: "Direct and end-to-end encrypted when possible. Otherwise through our server, not end-to-end encrypted.",
   },
   {
     key: "p2p",
     label: "P2P",
-    hint: "Direct between devices only. Fails if they can't reach each other.",
+    hint: "Direct and end-to-end encrypted. Fails if the devices can't reach each other.",
   },
-  { key: "relay", label: "Relay", hint: "Always through the server." },
+  {
+    key: "relay",
+    label: "Relay",
+    hint: "Always through our server. Not end-to-end encrypted.",
+  },
 ];
 
 function vibrate(): void {
@@ -243,6 +247,8 @@ export const Home = memo(() => {
   );
   const [connectedUsers, setConnectedUsers] = useState(0);
   const [peerJoinCount, setPeerJoinCount] = useState(0);
+  /** Another device has been on this channel, even if it left since. */
+  const [metPeer, setMetPeer] = useState(false);
   // Read inside sendFiles, which must not be recreated on every count change.
   const connectedUsersRef = useRef(0);
   connectedUsersRef.current = connectedUsers;
@@ -458,6 +464,7 @@ export const Home = memo(() => {
       }
       setCode(normalized);
       setJoinedChannel(normalized);
+      setMetPeer(false);
       socket.setChannel(normalized);
       // replaceState, never pushState: pushing on every change trapped the
       // browser's Back button behind one entry per keystroke.
@@ -796,7 +803,9 @@ export const Home = memo(() => {
     };
 
     const onConnections = (count: unknown) => {
-      setConnectedUsers(typeof count === "number" ? count : 0);
+      const users = typeof count === "number" ? count : 0;
+      setConnectedUsers(users);
+      if (users > 1) setMetPeer(true);
     };
 
     const onOffer = (data: IncomingOffer) => {
@@ -1342,6 +1351,12 @@ export const Home = memo(() => {
                   ? { tone: "error", label: "No P2P" }
                   : { tone: "relay", label: "Relay" };
   const offline = Boolean(joinedChannel) && connectionState === "failed";
+  // Until a second device shows up there is nothing to send to: the page is
+  // only about getting it here. Once one has, the layout stays put.
+  const waiting = joinedChannel !== null && !hasPeer && !metPeer;
+  // Not before the first device count: a device joining by code would see the
+  // QR code flash by.
+  const showChannelQr = !waiting || connectedUsers > 0 || offline;
 
   // The send menu closes on Escape and on a click anywhere else.
   const sendMenuRef = useRef<HTMLDivElement>(null);
@@ -1379,12 +1394,14 @@ export const Home = memo(() => {
       <S.TextHint $over={textDraft.length > MAX_TEXT_CHARS}>
         {textDraft.length > MAX_TEXT_CHARS
           ? `${textDraft.length.toLocaleString("en-US")} / ${MAX_TEXT_CHARS.toLocaleString("en-US")} characters`
-          : "Ctrl + Enter to send"}
+          : hasPeer
+            ? "Ctrl + Enter to send"
+            : "Waiting for another device"}
       </S.TextHint>
       <Button
         variant="primary"
         onClick={sendText}
-        disabled={textSendProblem(textDraft) !== null}
+        disabled={!hasPeer || textSendProblem(textDraft) !== null}
       >
         <Send size={16} />
         Send
@@ -1549,7 +1566,13 @@ export const Home = memo(() => {
           <S.StatusPill
             type="button"
             onClick={offline ? retryConnection : () => setShowMode(true)}
-            title={offline ? "Retry" : "Connection and transfer mode"}
+            title={
+              offline
+                ? "Retry"
+                : status.tone === "relay"
+                  ? "Through our server, not end-to-end encrypted"
+                  : "Connection and transfer mode"
+            }
           >
             <S.StatusDot $tone={status.tone} aria-hidden="true" />
             <span role="status">{status.label}</span>
@@ -1608,11 +1631,31 @@ export const Home = memo(() => {
         id="main-content"
         role="main"
         tabIndex={-1}
-        $joined={joinedChannel !== null}
+        $joined={joinedChannel !== null && !waiting}
+        $waiting={waiting}
       >
         {joinedChannel ? (
-          <S.Sidebar>
-            <S.VisuallyHidden as="h1">Channel {joinedChannel}</S.VisuallyHidden>
+          <S.Sidebar $waiting={waiting}>
+            {waiting ? (
+              <S.Intro>
+                <h1>
+                  {offline
+                    ? "Can't connect"
+                    : connectedUsers === 0
+                      ? "Connecting…"
+                      : "Open this channel on your other device"}
+                </h1>
+                {offline ? (
+                  <p>Check your network, then press Offline at the top to retry.</p>
+                ) : (
+                  connectedUsers > 0 && (
+                    <p>Scan the QR code, or enter this code at {new URL(shareUrl).host}</p>
+                  )
+                )}
+              </S.Intro>
+            ) : (
+              <S.VisuallyHidden as="h1">Channel {joinedChannel}</S.VisuallyHidden>
+            )}
             <S.ChannelCard
               type="button"
               onClick={copyCode}
@@ -1632,10 +1675,14 @@ export const Home = memo(() => {
                 </S.DeviceCount>
               )}
             </S.ChannelCard>
-            {/* Wide screens only; phones have the toolbar at the bottom. */}
-            <S.SidebarExtras>
-              <QrCode value={shareUrl} joinSignal={peerJoinCount} />
-              <S.SidebarLink>{shareUrl.replace(/^https?:\/\//, "")}</S.SidebarLink>
+            {/* Once joined, phones have the toolbar at the bottom instead. */}
+            <S.SidebarExtras $waiting={waiting}>
+              {showChannelQr && (
+                <>
+                  <QrCode value={shareUrl} joinSignal={peerJoinCount} />
+                  <S.SidebarLink>{shareUrl.replace(/^https?:\/\//, "")}</S.SidebarLink>
+                </>
+              )}
               <S.SidebarButton type="button" onClick={shareLink}>
                 <Share2 aria-hidden="true" />
                 Share link
@@ -1672,20 +1719,27 @@ export const Home = memo(() => {
                 spellCheck="false"
                 enterKeyHint="go"
               />
+              {/* The first device has no code to type: starting a channel is the
+                  default until there is a complete code to join. */}
               <Button
-                variant="primary"
+                variant={isValidChannelCode(code) ? "primary" : "secondary"}
                 onClick={() => joinChannel(code)}
                 disabled={!isValidChannelCode(code)}
               >
                 Join
               </Button>
-              <Button onClick={handleGenerate}>New channel</Button>
+              <Button
+                variant={isValidChannelCode(code) ? "secondary" : "primary"}
+                onClick={handleGenerate}
+              >
+                New channel
+              </Button>
             </S.JoinCard>
           </>
         )}
 
         <S.Content>
-          {joinedChannel && (
+          {joinedChannel && !waiting && (
             <S.BottomBar>
               {/* Wide screens: tabs, with the panel below. Phones get the send button. */}
               <S.SendTabs role="tablist" aria-label="What to send">
@@ -1781,7 +1835,7 @@ export const Home = memo(() => {
               </S.SendMenu>
             </S.BottomBar>
           )}
-          {joinedChannel && (
+          {joinedChannel && !waiting && (
             <S.SendPanel
               id="send-panel"
               role="tabpanel"
@@ -1791,13 +1845,18 @@ export const Home = memo(() => {
                 <S.FilesPanel>
                   <Button
                     variant="primary"
+                    disabled={!hasPeer}
                     onClick={() => {
                       if (readyToSend()) openFilePicker();
                     }}
                   >
                     Choose files…
                   </Button>
-                  <S.CardMeta>or drop or paste them anywhere on this page</S.CardMeta>
+                  <S.CardMeta>
+                    {hasPeer
+                      ? "or drop or paste them anywhere on this page"
+                      : "Waiting for another device"}
+                  </S.CardMeta>
                 </S.FilesPanel>
               ) : (
                 <>
@@ -1824,24 +1883,25 @@ export const Home = memo(() => {
                       : " · kept in this tab"}
                   </S.CardMeta>
                 </S.CardBody>
-                <S.IconButtonSecondary
-                  type="button"
-                  onClick={() => declineOffer(offer)}
-                  disabled={accepting}
-                  title="Decline"
-                  aria-label={`Decline ${offer.name}`}
-                >
-                  <X />
-                </S.IconButtonSecondary>
-                <S.FilledIconButton
-                  type="button"
-                  onClick={() => void acceptOffer(offer)}
-                  disabled={accepting}
-                  title="Accept"
-                  aria-label={`Accept ${offer.name}`}
-                >
-                  <Check />
-                </S.FilledIconButton>
+                <S.OfferActions>
+                  <Button
+                    type="button"
+                    onClick={() => declineOffer(offer)}
+                    disabled={accepting}
+                    aria-label={`Decline ${offer.name}`}
+                  >
+                    Decline
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    onClick={() => void acceptOffer(offer)}
+                    disabled={accepting}
+                    aria-label={`Accept ${offer.name}`}
+                  >
+                    Accept
+                  </Button>
+                </S.OfferActions>
               </S.Card>
             ))}
           </S.CardList>
@@ -1918,7 +1978,7 @@ export const Home = memo(() => {
             {history.map((row) => row.node)}
           </S.CardList>
 
-          {empty && (
+          {empty && !waiting && (
             <S.Hint $phoneOnly={Boolean(joinedChannel) && hasPeer}>
               {!joinedChannel
                 ? "Type the code from your other device, or start a new channel."

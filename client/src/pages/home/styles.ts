@@ -104,7 +104,7 @@ export const HomeComponent = styled.div`
 const wide = "@media (min-width: 768px)";
 const SIDEBAR_WIDTH = "260px";
 
-export const MainContainer = styled.div<{ $joined: boolean }>`
+export const MainContainer = styled.div<{ $joined: boolean; $waiting: boolean }>`
   max-width: 640px;
   margin: 0 auto;
   /* Room at the bottom so the toolbar and send button never cover the last item. */
@@ -129,7 +129,7 @@ export const MainContainer = styled.div<{ $joined: boolean }>`
           `
         : css`
             max-width: 528px;
-            padding-top: 22vh;
+            padding-top: ${p.$waiting ? "72px" : "22vh"};
             padding-bottom: 56px;
           `}
   }
@@ -143,27 +143,38 @@ export const Content = styled.div`
   }
 `;
 
-/** The channel: full height on the left, or only its card on phones. */
-export const Sidebar = styled.aside`
-  ${wide} {
-    position: fixed;
-    top: 49px;
-    left: 0;
-    bottom: ${STATUS_BAR};
-    width: ${SIDEBAR_WIDTH};
-    padding: 16px;
-    overflow-y: auto;
-    border-right: 1px solid var(--md-outline-variant);
-  }
+/**
+ * The channel: full height on the left, or only its card on phones. While
+ * waiting for a second device it is the whole page, centred.
+ */
+export const Sidebar = styled.aside<{ $waiting: boolean }>`
+  ${(p) =>
+    p.$waiting
+      ? css`
+          max-width: 280px;
+          margin: 0 auto;
+        `
+      : css`
+          ${wide} {
+            position: fixed;
+            top: 49px;
+            left: 0;
+            bottom: ${STATUS_BAR};
+            width: ${SIDEBAR_WIDTH};
+            padding: 16px;
+            overflow-y: auto;
+            border-right: 1px solid var(--md-outline-variant);
+          }
+        `}
 `;
 
-export const SidebarExtras = styled.div`
-  display: none;
+export const SidebarExtras = styled.div<{ $waiting: boolean }>`
+  display: ${(p) => (p.$waiting ? "flex" : "none")};
+  flex-direction: column;
+  margin-top: 12px;
 
   ${wide} {
     display: flex;
-    flex-direction: column;
-    margin-top: 12px;
   }
 `;
 
@@ -645,6 +656,18 @@ export const MessageText = styled.div`
   overflow-wrap: anywhere;
   max-height: 288px;
   overflow-y: auto;
+`;
+
+/** Accept and Decline: a row of their own on phones, so the name keeps its room. */
+export const OfferActions = styled.div`
+  display: flex;
+  flex-basis: 100%;
+  justify-content: flex-end;
+  gap: 8px;
+
+  ${wide} {
+    flex-basis: auto;
+  }
 `;
 
 export const SaveAll = styled.div`
