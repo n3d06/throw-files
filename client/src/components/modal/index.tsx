@@ -159,8 +159,8 @@ export const Modal = ({
 const Overlay = styled.div<{ $closing: boolean }>`
   animation: ${(p) =>
     p.$closing
-      ? css`${fadeOut} ${CLOSE_MS}ms var(--ease) both`
-      : css`${fadeIn} 0.2s var(--ease) both`};
+      ? css`${fadeOut} ${CLOSE_MS}ms ease-out both`
+      : css`${fadeIn} 0.2s ease-out both`};
   pointer-events: ${(p) => (p.$closing ? "none" : "auto")};
   position: fixed;
   inset: 0;
@@ -169,18 +169,19 @@ const Overlay = styled.div<{ $closing: boolean }>`
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: var(--overlay);
+  background: rgba(0, 0, 0, 0.7);
 `;
 
 /** Title row, body, button row. */
 const Box = styled.div<{ $closing: boolean }>`
   animation: ${(p) =>
     p.$closing
-      ? css`${dropOut} ${CLOSE_MS}ms var(--ease) both`
-      : css`${popIn} 0.4s var(--ease) both`};
-  background: var(--raised);
-  box-shadow: var(--shadow);
-  border-radius: 24px;
+      ? css`${dropOut} ${CLOSE_MS}ms ease-out both`
+      : css`${popIn} 0.4s ease-out both`};
+  background: var(--page);
+  /* A thick see-through frame, as lightboxes had. */
+  box-shadow: 0 0 0 8px rgba(255, 255, 255, 0.35);
+  border-radius: 3px;
   overflow: hidden;
   min-width: min(280px, 100%);
   /* Keep a tall dialog inside the viewport and let the body scroll instead. */
@@ -194,15 +195,16 @@ const Header = styled.div`
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 12px 12px 0 24px;
+  padding: 4px 4px 4px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--title-bar);
+  color: var(--heading);
   flex-shrink: 0;
 `;
 
 const Title = styled.h2`
   min-width: 0;
-  font-weight: 500;
-  font-size: 16px;
-  line-height: 24px;
+  font-size: 13px;
   overflow-wrap: anywhere;
 `;
 
@@ -211,28 +213,27 @@ const CloseBtn = styled.button`
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  color: var(--muted);
+  width: 36px;
+  height: 36px;
+  border: none;
+  background: none;
+  cursor: pointer;
 
   &:hover {
-    background: var(--soft-hover);
-    color: var(--text);
+    color: var(--error);
   }
 `;
 
 const Body = styled.div`
-  padding: 12px 24px 24px;
+  padding: 12px;
   overflow-y: auto;
   flex: 1;
 `;
 
 const Footer = styled.div`
-  padding: 0 24px 24px;
+  padding: 0 12px 12px;
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
   flex-shrink: 0;
 `;
 
@@ -243,7 +244,7 @@ const X = ({ size }: { size: number }) => (
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
-    strokeWidth="1.5"
+    strokeWidth="3"
     strokeLinecap="round"
     strokeLinejoin="round"
   >

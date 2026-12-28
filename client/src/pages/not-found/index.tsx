@@ -22,24 +22,16 @@ const NotFound = () => {
 };
 
 const Container = styled.main`
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
-  padding: 18vh 16px 56px;
-  text-align: center;
+  padding: 40px 20px 60px;
 
   h1 {
+    font-family: var(--font-logo);
     font-size: 28px;
-    line-height: 36px;
-    font-weight: 500;
-    letter-spacing: -0.02em;
+    color: var(--heading);
   }
 
   p {
-    margin-bottom: 16px;
-    color: var(--muted);
+    margin: 8px 0 16px;
   }
 `;
 

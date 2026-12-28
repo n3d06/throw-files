@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import qrcode from "qrcode-generator";
-import { Modal } from "../../components/modal";
 import * as S from "./styles";
 
 const QR_QUIET = 3;
@@ -15,34 +14,23 @@ const QR_SUCCESS_HOLD_MS = 1500;
 export const QrCode = ({
   value,
   joinSignal,
-  onScanned,
-  onDone,
 }: {
   value: string;
   /** Bumped each time another device joins the channel. */
   joinSignal: number;
-  onScanned?: () => void;
-  /** After the tick. Without it the code comes back. */
-  onDone?: () => void;
 }) => {
   const [scanned, setScanned] = useState(false);
   const seenSignal = useRef(joinSignal);
-  const callbacks = useRef({ onScanned, onDone });
-  callbacks.current = { onScanned, onDone };
 
   useEffect(() => {
     if (joinSignal === seenSignal.current) return;
     seenSignal.current = joinSignal;
     setScanned(true);
-    callbacks.current.onScanned?.();
   }, [joinSignal]);
 
   useEffect(() => {
     if (!scanned) return;
-    const t = setTimeout(() => {
-      if (callbacks.current.onDone) callbacks.current.onDone();
-      else setScanned(false);
-    }, QR_SUCCESS_HOLD_MS);
+    const t = setTimeout(() => setScanned(false), QR_SUCCESS_HOLD_MS);
     return () => clearTimeout(t);
   }, [scanned]);
 
@@ -78,39 +66,5 @@ export const QrCode = ({
         </S.QrTick>
       )}
     </S.QrStage>
-  );
-};
-
-/** The code in a dialog, which drops away after a scan. */
-export const QrModal = ({
-  visible,
-  onClose,
-  value,
-  joinSignal,
-}: {
-  visible: boolean;
-  onClose: () => void;
-  value: string;
-  joinSignal: number;
-}) => {
-  const [scanned, setScanned] = useState(false);
-  useEffect(() => {
-    if (visible) setScanned(false);
-  }, [visible]);
-
-  return (
-    <Modal
-      visible={visible}
-      onClose={onClose}
-      title={scanned ? "Device connected" : value}
-      width={340}
-    >
-      <QrCode
-        value={value}
-        joinSignal={joinSignal}
-        onScanned={() => setScanned(true)}
-        onDone={onClose}
-      />
-    </Modal>
   );
 };

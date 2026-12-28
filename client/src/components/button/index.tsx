@@ -1,47 +1,77 @@
 import styled, { css } from "styled-components";
 
-/** Primary is the one thing to press next; there is only one on screen. */
+/** Glossy lime for the one thing to press next, plain grey for the rest. */
 export const Button = styled.button.attrs({ type: "button" })<{
   variant?: "primary" | "secondary";
+  $big?: boolean;
 }>`
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 40px;
-  padding: 0 20px;
-  border-radius: 20px;
-  font-weight: 500;
+  padding: ${(p) => (p.$big ? "12px 32px" : "6px 16px")};
+  border: 1px solid var(--field-border);
+  border-radius: 5px;
+  background: var(--button);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 1px 2px rgba(0, 0, 0, 0.2);
+  color: var(--button-text);
+  font-size: ${(p) => (p.$big ? "18px" : "13px")};
+  font-weight: bold;
+  line-height: 20px;
   white-space: nowrap;
+  cursor: pointer;
 
-  /* 48px touch target around the smaller button. */
-  &::after {
-    content: "";
-    position: absolute;
-    inset: -4px 0;
+  &:hover:not(:disabled) {
+    background: var(--button-hover);
   }
 
   ${(p) =>
-    p.variant === "primary"
-      ? css`
-          background: var(--accent);
-          color: var(--on-accent);
+    p.variant === "primary" &&
+    css`
+      border-color: var(--go-border);
+      background: var(--go);
+      color: var(--go-text);
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
 
-          &:hover:not(:disabled) {
-            background: var(--accent-hover);
-          }
-        `
-      : css`
-          background: var(--soft);
+      &:hover:not(:disabled) {
+        background: var(--go-hover);
+      }
+    `}
 
-          &:hover:not(:disabled) {
-            background: var(--soft-hover);
-          }
-        `}
+  &:active:not(:disabled) {
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3);
+    transform: translateY(1px);
+  }
 
   &:disabled {
-    background: var(--soft);
+    cursor: default;
+    opacity: 0.5;
+  }
+
+  @media (pointer: coarse) {
+    min-height: 44px;
+  }
+`;
+
+/** A button that is an underlined blue link. */
+export const LinkButton = styled.button.attrs({ type: "button" })`
+  padding: 4px;
+  border: none;
+  background: none;
+  color: var(--link);
+  text-decoration: underline;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    color: var(--error);
+  }
+
+  &:disabled {
     color: var(--muted);
-    opacity: 0.7;
+    text-decoration: none;
+    cursor: default;
+  }
+
+  @media (pointer: coarse) {
+    min-height: 44px;
+    padding: 4px 8px;
   }
 `;

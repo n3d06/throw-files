@@ -1,6 +1,6 @@
-/* One page, one column, one field and two buttons at every step. White space
-   does the separating: no panels, no rules between things. One colour, green,
-   marks the thing to press next, the same green as a direct connection. */
+/* A file sharing site from around 2008: a fixed-width page on a sky gradient,
+   a glossy banner with tabs, boxes with title bars, Tahoma at 13px, blue
+   underlined links and lime buttons. Light only. */
 
 *,
 *::before,
@@ -11,74 +11,73 @@
 }
 
 :root {
-  .light();
-
-  --font: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
-  /* Channel codes only: 0 and O must not look alike. */
-  --font-code: "Roboto Mono", ui-monospace, Menlo, Consolas, monospace;
-  --ease: cubic-bezier(0.2, 0, 0, 1);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    .dark();
-  }
-}
-
-:root[data-theme="dark"] {
-  .dark();
-}
-
-/* --bg is repeated in utils/theme.ts, index.html and manifest.json. */
-.light() {
   color-scheme: light;
-  --bg: #ffffff;
-  --text: #1d211f;
-  --muted: #5d6561;
-  --line: #d9dedb;
-  --soft: #f2f5f3;
-  --soft-hover: #e7ece9;
-  --accent: #0b6b43;
-  --accent-hover: #095937;
-  --on-accent: #ffffff;
-  --error: #b3261e;
-  --warning: #a86200;
-  --raised: #ffffff;
-  --shadow: 0 1px 6px rgba(29, 33, 31, 0.18);
-  --overlay: rgba(29, 33, 31, 0.4);
-}
+  --sky: linear-gradient(#a9d3f2, #e4f1fa 420px, #e4f1fa);
+  --sky-end: #e4f1fa;
+  --page: #ffffff;
+  --page-border: #8fb3cf;
+  --banner: linear-gradient(#64b2ea, #3d92d6 50%, #2b7fc5 51%, #3589cd);
+  --text: #333333;
+  --muted: #666666;
+  --link: #0a5ca8;
+  --heading: #1b5e97;
+  --line: #c6d6e2;
+  --title-bar: linear-gradient(#fbfdfe, #dce9f3);
+  --panel: #f7fafc;
+  --stripe: #eef5fa;
+  --field: #ffffff;
+  --field-border: #8ea6b8;
+  --button: linear-gradient(#ffffff, #f0f0f0 50%, #e2e2e2 51%, #f0f0f0);
+  --button-hover: linear-gradient(#ffffff, #f4faff 50%, #dcedfa 51%, #edf6fd);
+  --button-text: #333333;
+  --notice: #ffffe1;
+  --notice-border: #d8c56a;
+  --notice-text: #4a4000;
+  --bar: #3d92d6;
+  --good: #3f7d0c;
+  --warning: #b05a00;
+  --error: #c01818;
 
-.dark() {
-  color-scheme: dark;
-  --bg: #181b1a;
-  --text: #e4e8e6;
-  --muted: #9ea7a2;
-  --line: #48504c;
-  --soft: #262b29;
-  --soft-hover: #313735;
-  --accent: #7fd6a4;
-  --accent-hover: #98e2b7;
-  --on-accent: #08301c;
-  --error: #f2938c;
-  --warning: #e5b567;
-  --raised: #262b29;
-  --shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
-  --overlay: rgba(0, 0, 0, 0.6);
+  --font: Tahoma, Verdana, "DejaVu Sans", Geneva, Arial, sans-serif;
+  /* The rounded logo, and headings that echo it. */
+  --font-logo: Nunito, "Arial Rounded MT Bold", "Trebuchet MS", sans-serif;
+  /* Channel codes only: 0 and O must not look alike. */
+  --font-code: "Roboto Mono", "Courier New", monospace;
+
+  /* The one glossy button. */
+  --go: linear-gradient(#d3ef8f, #b2dc4e 50%, #9bcf2b 51%, #b9e35a);
+  --go-hover: linear-gradient(#e0f7a6, #c1e862 50%, #abdc3c 51%, #c9ee70);
+  --go-border: #6f9a1c;
+  --go-text: #24400a;
 }
 
 body {
-  font: 400 14px/20px var(--font);
-  background: var(--bg);
+  min-height: 100vh;
+  padding: 16px 12px 32px;
+  font: 13px/1.5 var(--font);
   color: var(--text);
-  overflow-x: hidden;
+  background: var(--sky) no-repeat var(--sky-end);
+
+  @media (max-width: 640px) {
+    padding: 0;
+    font-size: 14px;
+  }
 }
 
-/* The footer sits at the bottom of the window, or below longer content. */
+/* The page itself. */
 #root {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-  min-height: 100dvh;
+  max-width: 900px;
+  margin: 0 auto;
+  border: 1px solid var(--page-border);
+  border-radius: 8px;
+  background: var(--page);
+  box-shadow: 0 2px 8px rgba(0, 40, 80, 0.25);
+  overflow: hidden;
+
+  @media (max-width: 640px) {
+    border: none;
+    border-radius: 0;
+  }
 }
 
 button,
@@ -88,23 +87,17 @@ textarea {
   color: inherit;
 }
 
-button {
-  border: none;
-  background: none;
-  cursor: pointer;
+a {
+  color: var(--link);
 
-  &:disabled {
-    cursor: default;
+  &:hover {
+    color: var(--error);
   }
 }
 
-a {
-  color: var(--accent);
-}
-
 :focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: 2px solid var(--link);
+  outline-offset: 1px;
 }
 
 @media (prefers-reduced-motion: reduce) {

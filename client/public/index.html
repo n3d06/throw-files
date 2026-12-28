@@ -20,22 +20,8 @@
     <meta name="msapplication-TileColor" content="#0b57d0" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="ThrowFiles" />
-    <meta name="theme-color" content="#181b1a" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-    <meta name="color-scheme" content="light dark" />
-    <!-- Apply a saved light/dark choice before first paint (see src/utils/theme.ts). -->
-    <script>
-      try {
-        var t = localStorage.getItem("throwmyfile-theme");
-        if (t === "light" || t === "dark") {
-          document.documentElement.dataset.theme = t;
-          var c = t === "dark" ? "#181b1a" : "#ffffff";
-          document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
-            m.content = c;
-          });
-        }
-      } catch (e) {}
-    </script>
+    <meta name="theme-color" content="#2f7fc1" />
+    <meta name="color-scheme" content="light" />
 
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />

@@ -7,13 +7,13 @@ ThrowFiles moves files between browsers without ever storing them. Open the
 site on two devices, put the same channel code into both (or scan the QR code),
 and send.
 
-![A channel on a computer: the code, one field for text, two buttons and the list of files](docs/desktop.png)
+![A channel on a computer: sending and the list of files on the left, the QR code and the connection on the right](docs/desktop.png)
 
 <img src="docs/phone.png" width="280" alt="The same channel on a phone">
 
 ## How it works
 
-A file takes one of two paths, picked by the **Auto / P2P / Relay** switch (press the status at the top right):
+A file takes one of two paths, picked by the **Auto / P2P / Relay** switch (in the Connection box):
 
 - **Direct (P2P)**: the browsers connect over a **WebRTC DataChannel** and the
   file goes straight between them, **end-to-end encrypted** (DTLS). The Worker
@@ -42,7 +42,7 @@ A file takes one of two paths, picked by the **Auto / P2P / Relay** switch (pres
   connection state, and whether P2P works with the other devices.
 - **QR code**: show a QR for the channel link so another device can open it.
 - **Drag, drop or paste**, plus a copyable channel code and share link.
-- **Minimal UI**: one field and two buttons at every step, light and dark themes,
+- **Minimal UI**: the look of a 2008 file sharing site,
   keyboard navigable.
 
 ## Tech stack

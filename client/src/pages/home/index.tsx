@@ -1,7 +1,6 @@
 import {
   memo,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -10,17 +9,11 @@ import {
   DragEvent,
   KeyboardEvent as ReactKeyboardEvent,
 } from "react";
-import { createPortal } from "react-dom";
-import {
-  Check,
-  Copy,
-  Download,
-  Upload,
-  X,
-} from "lucide-react";
 import { Modal } from "../../components/modal";
 import { socket, type ConnectionState } from "../../utils/throw-socket";
-import { Button, Footer } from "../../components";
+import { Box, Button, Footer } from "../../components";
+import { LinkButton } from "../../components/button";
+import { Input } from "../../components/input";
 import { usePageMeta } from "../../utils/page-meta";
 import ThrowFileUpload, {
   UploadError,
@@ -73,8 +66,8 @@ import {
 import type { TransferPath } from "../../utils/throw-file-upload";
 import * as S from "./styles";
 import { SnackbarHost, type ToastData, type ToastVariant } from "./snackbar";
-import { QrCode, QrModal } from "./qr-modal";
-import { STATUS_SLOT_ID, Wordmark } from "../../components/header";
+import { QrCode } from "./qr-code";
+import { FileIcon } from "./file-icon";
 
 const FRONTEND_URL: string =
   (window as { ENV?: { REACT_APP_FRONTEND_URL?: string } }).ENV
@@ -171,24 +164,21 @@ interface ReceiveBuffer {
   hasher?: ChunkHasher;
 }
 
-/** A phone or tablet: no Shift+Enter, and nothing to drag files from. */
-const isTouch = () => window.matchMedia("(pointer: coarse)").matches;
-
 const MODES: { key: TransferMode; label: string; hint: string }[] = [
   {
     key: "auto",
     label: "Auto",
-    hint: "Direct and end-to-end encrypted when possible. Otherwise through our server, not end-to-end encrypted.",
+    hint: "P2P when possible, otherwise Relay.",
   },
   {
     key: "p2p",
     label: "P2P",
-    hint: "Direct and end-to-end encrypted. Fails if the devices can't reach each other.",
+    hint: "Straight to the other device, end-to-end encrypted.",
   },
   {
     key: "relay",
     label: "Relay",
-    hint: "Always through our server. Not end-to-end encrypted.",
+    hint: "Through our server, not end-to-end encrypted.",
   },
 ];
 
@@ -277,8 +267,6 @@ export const Home = memo(() => {
   );
   const [sentFiles, setSentFiles] = useState<SentFile[]>([]);
   const [toasts, setToasts] = useState<ToastData[]>([]);
-  const [showMode, setShowMode] = useState(false);
-  const [showQr, setShowQr] = useState(false);
   const [copied, setCopied] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [textDraft, setTextDraft] = useState("");
@@ -560,11 +548,8 @@ export const Home = memo(() => {
 
   const handleTextKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
-      // Enter sends, Shift+Enter adds a line. On touch keyboards, which have no
-      // Shift+Enter, it adds a line and the button sends. An Enter that ends an
-      // IME composition only picks the word.
-      if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-      if (event.ctrlKey || event.metaKey || (!event.shiftKey && !isTouch())) {
+      // Enter alone adds a newline; Ctrl/Cmd+Enter sends.
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
         event.preventDefault();
         sendText();
       }
@@ -963,7 +948,7 @@ export const Home = memo(() => {
         discardBuffer(data.id);
         addToast(
           "Couldn't connect directly (P2P)",
-          `${name} was not sent: the sender is set to P2P only. Tap the status at the top to see why.`,
+          `${name} was not sent: the sender is set to P2P only. See why under Connection.`,
           "warning",
         );
         return;
@@ -1309,21 +1294,18 @@ export const Home = memo(() => {
 
   const hasPeer = connectedUsers > 1;
 
-  // The header sits outside this page; the status pill goes into its slot.
   usePageMeta("ThrowFiles: send files between devices", "/");
 
-  const [statusSlot, setStatusSlot] = useState<HTMLElement | null>(null);
-  useLayoutEffect(() => setStatusSlot(document.getElementById(STATUS_SLOT_ID)), []);
 
   /** One word for the connection, as in the Android app's status pill. */
   const status: { tone: S.StatusTone; label: string } = !joinedChannel
-    ? { tone: "idle", label: MODES.find((m) => m.key === transferMode)!.label }
+    ? { tone: "idle", label: "Not on a channel" }
     : connectionState === "failed"
       ? { tone: "error", label: "Offline" }
       : connectionState !== "open"
         ? { tone: "busy", label: "Connecting" }
         : !hasPeer
-          ? { tone: "idle", label: "Waiting" }
+          ? { tone: "idle", label: "Waiting for another device" }
           : transferMode === "relay"
             ? { tone: "relay", label: "Relay" }
             : probeSummary?.tone === "ok"
@@ -1337,19 +1319,7 @@ export const Home = memo(() => {
   // Until a second device shows up there is nothing to send to: the page is
   // only about getting it here. Once one has, the layout stays put.
   const waiting = joinedChannel !== null && !hasPeer && !metPeer;
-  // Not before the first device count: a device joining by code would see the
-  // QR code flash by.
-  const showChannelQr = !waiting || connectedUsers > 0 || offline;
-
-  const landing = joinedChannel === null;
-  // The start page shows the big logo, so the header leaves its own out.
-  useLayoutEffect(() => {
-    document.documentElement.toggleAttribute("data-landing", landing);
-    return () => document.documentElement.removeAttribute("data-landing");
-  }, [landing]);
-
   const codeReady = isValidChannelCode(code);
-  const hasDraft = textDraft.trim() !== "";
   const tooLong = textDraft.length > MAX_TEXT_CHARS;
 
   const unsaved = readyFiles.filter((f) => !f.savedToDisk);
@@ -1360,42 +1330,43 @@ export const Home = memo(() => {
       at: file.at,
       node: (
         <S.Row key={file.id}>
-          <Download aria-label="Received" />
+          <FileIcon name={file.name} />
           <S.RowBody>
             <S.RowTitle title={file.name}>{file.name}</S.RowTitle>
             <S.RowMeta>
               {formatFileSize(file.size)} · {file.savedToDisk ? "Saved" : "Received"}
             </S.RowMeta>
+            {file.previewUrl && (
+              <S.ReadyPreview
+                type="button"
+                onClick={() => setViewingId(file.id)}
+                aria-label={`View ${file.name} full size`}
+              >
+                <img
+                  src={file.previewUrl}
+                  alt={file.name}
+                  onError={() => dropPreview(file.id)}
+                />
+              </S.ReadyPreview>
+            )}
           </S.RowBody>
-          {!file.savedToDisk && (
-            <Button
-              onClick={() => saveFile(file)}
-              aria-label={`Save ${file.name}`}
+          <S.RowActions>
+            {!file.savedToDisk && (
+              <Button
+                variant="primary"
+                onClick={() => saveFile(file)}
+                aria-label={`Save ${file.name}`}
+              >
+                Save
+              </Button>
+            )}
+            <LinkButton
+              onClick={() => dismissReadyFile(file.id)}
+              aria-label={`${file.savedToDisk ? "Remove" : "Discard"} ${file.name}`}
             >
-              Save
-            </Button>
-          )}
-          <S.IconButton
-            type="button"
-            onClick={() => dismissReadyFile(file.id)}
-            title={file.savedToDisk ? "Remove from list" : "Discard"}
-            aria-label={`${file.savedToDisk ? "Remove" : "Discard"} ${file.name}`}
-          >
-            <X />
-          </S.IconButton>
-          {file.previewUrl && (
-            <S.ReadyPreview
-              type="button"
-              onClick={() => setViewingId(file.id)}
-              aria-label={`View ${file.name} full size`}
-            >
-              <img
-                src={file.previewUrl}
-                alt={file.name}
-                onError={() => dropPreview(file.id)}
-              />
-            </S.ReadyPreview>
-          )}
+              {file.savedToDisk ? "Remove" : "Discard"}
+            </LinkButton>
+          </S.RowActions>
         </S.Row>
       ),
     })),
@@ -1403,21 +1374,19 @@ export const Home = memo(() => {
       at: file.at,
       node: (
         <S.Row key={file.id}>
-          <Upload aria-label="Sent" />
+          <FileIcon name={file.name} />
           <S.RowBody>
             <S.RowTitle title={file.name}>{file.name}</S.RowTitle>
             <S.RowMeta>{formatFileSize(file.size)} · Sent</S.RowMeta>
           </S.RowBody>
-          <S.IconButton
-            type="button"
+          <LinkButton
             onClick={() =>
               setSentFiles((prev) => prev.filter((f) => f.id !== file.id))
             }
-            title="Remove from list"
             aria-label={`Remove ${file.name}`}
           >
-            <X />
-          </S.IconButton>
+            Remove
+          </LinkButton>
         </S.Row>
       ),
     })),
@@ -1425,51 +1394,284 @@ export const Home = memo(() => {
       at: message.at,
       node: (
         <S.Row key={message.id}>
-          {message.direction === "send" ? (
-            <Upload aria-label="Sent text" />
-          ) : (
-            <Download aria-label="Received text" />
-          )}
-          <S.MessageText>{message.text}</S.MessageText>
-          <S.IconButton
-            type="button"
-            onClick={() => void copyMessage(message)}
-            title="Copy text"
-            aria-label="Copy text"
-          >
-            {copiedMessageId === message.id ? <Check /> : <Copy />}
-          </S.IconButton>
-          <S.IconButton
-            type="button"
-            onClick={() => dismissMessage(message.id)}
-            title="Remove"
-            aria-label="Remove message"
-          >
-            <X />
-          </S.IconButton>
+          <S.RowBody>
+            <S.MessageText>{message.text}</S.MessageText>
+            <S.RowMeta>
+              Text · {message.direction === "send" ? "Sent" : "Received"}
+            </S.RowMeta>
+          </S.RowBody>
+          <S.RowActions>
+            <LinkButton onClick={() => void copyMessage(message)} aria-label="Copy text">
+              {copiedMessageId === message.id ? "Copied!" : "Copy"}
+            </LinkButton>
+            <LinkButton
+              onClick={() => dismissMessage(message.id)}
+              aria-label="Remove message"
+            >
+              Remove
+            </LinkButton>
+          </S.RowActions>
         </S.Row>
       ),
     })),
   ].sort((a, b) => b.at - a.at);
+  const empty = offers.length + transfers.length + history.length === 0;
+
+  const start = (
+    <>
+      <S.Heading>Send files to another device</S.Heading>
+      <S.Hero>
+        <Button
+          $big
+          variant={codeReady ? "secondary" : "primary"}
+          onClick={handleGenerate}
+        >
+          New channel
+        </Button>
+        <p>Free, with no account. Files are never stored on a server.</p>
+      </S.Hero>
+      <Box title="Already have a code?">
+        <S.InlineForm>
+          <S.CodeInput
+            id="channel-code-input"
+            onChange={handleCodeChange}
+            onKeyDown={handleCodeKeyDown}
+            placeholder="Channel code"
+            aria-label="Channel code"
+            value={code}
+            maxLength={CHANNEL_CODE_LENGTH}
+            autoComplete="off"
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck="false"
+            enterKeyHint="go"
+          />
+          <Button
+            variant={codeReady ? "primary" : "secondary"}
+            onClick={() => joinChannel(code)}
+            disabled={!codeReady}
+          >
+            Join
+          </Button>
+        </S.InlineForm>
+      </Box>
+    </>
+  );
+
+  // No QR code before the first device count: a device joining by code would
+  // see it flash by.
+  const invite = (
+    <>
+      <S.Heading>
+        {offline
+          ? "Can't connect"
+          : connectedUsers === 0
+            ? "Connecting…"
+            : "Now open this channel on your other device"}
+      </S.Heading>
+      {offline && (
+        <S.Muted $error>Check your network, then press Retry under Connection.</S.Muted>
+      )}
+      {!offline && connectedUsers > 0 && (
+        <Box title={`Channel ${joinedChannel}`}>
+          <S.Invite>
+            <S.QrFrame>
+              <QrCode value={shareUrl} joinSignal={peerJoinCount} />
+            </S.QrFrame>
+            <div>
+              <p>
+                Scan the picture with its camera, or go to{" "}
+                <strong>{new URL(shareUrl).host}</strong> and type the code. This page
+                changes by itself when it joins.
+              </p>
+              <S.FieldRow>
+                <label htmlFor="share-code">Code</label>
+                <div>
+                  <S.CodeBox
+                    id="share-code"
+                    readOnly
+                    value={joinedChannel ?? ""}
+                    onFocus={(e) => e.target.select()}
+                  />
+                  <Button onClick={copyCode}>{copied ? "Copied!" : "Copy"}</Button>
+                </div>
+              </S.FieldRow>
+              <S.FieldRow>
+                <label htmlFor="share-link">Link</label>
+                <div>
+                  <Input
+                    id="share-link"
+                    readOnly
+                    value={shareUrl}
+                    onFocus={(e) => e.target.select()}
+                  />
+                  <Button onClick={shareLink}>Share</Button>
+                </div>
+              </S.FieldRow>
+            </div>
+          </S.Invite>
+        </Box>
+      )}
+    </>
+  );
+
+  const send = (
+    <>
+      <S.Heading>Channel {joinedChannel}</S.Heading>
+      <Box title="Send files">
+        <S.DropZone>
+          <Button
+            $big
+            variant="primary"
+            disabled={!hasPeer}
+            onClick={() => {
+              if (readyToSend()) openFilePicker();
+            }}
+          >
+            Choose files…
+          </Button>
+          <S.Muted $desktop={hasPeer}>
+            {hasPeer
+              ? "You can also drop or paste files anywhere on this page."
+              : "Waiting for another device to join."}
+          </S.Muted>
+        </S.DropZone>
+      </Box>
+      <Box title="Send text">
+        <S.TextArea
+          value={textDraft}
+          onChange={(e) => setTextDraft(e.target.value)}
+          onKeyDown={handleTextKeyDown}
+          aria-label="Text or link"
+          spellCheck="false"
+        />
+        <S.FormFooter>
+          <S.Muted $error={tooLong} $desktop={!tooLong}>
+            {tooLong
+              ? `${textDraft.length.toLocaleString("en-US")} of ${MAX_TEXT_CHARS.toLocaleString("en-US")} characters. Send it as a file instead.`
+              : "Ctrl + Enter to send"}
+          </S.Muted>
+          <Button
+            onClick={sendText}
+            disabled={!hasPeer || textSendProblem(textDraft) !== null}
+          >
+            Send text
+          </Button>
+        </S.FormFooter>
+      </Box>
+    </>
+  );
+
+  const files = (
+    <Box title="Files and messages">
+      <S.Lists>
+        {/* Announced to screen readers: files wait here for a yes or no. */}
+        <div aria-label="Incoming files" aria-live="polite">
+          {offers.map((offer) => (
+            <S.Row key={offer.id} $offer>
+              <FileIcon name={offer.batch ? "" : offer.name} />
+              <S.RowBody>
+                <S.RowTitle title={offer.name}>
+                  {offer.batch ? `${offer.batch.count} files` : offer.name}
+                </S.RowTitle>
+                <S.RowMeta>
+                  {formatFileSize(offer.batch?.size ?? offer.size)}
+                  {(offer.batch ? canSaveToFolder() : canSaveToDisk())
+                    ? " · choose where to save"
+                    : " · kept in this tab"}
+                </S.RowMeta>
+              </S.RowBody>
+              <S.RowActions $wrap>
+                <Button
+                  onClick={() => declineOffer(offer)}
+                  disabled={accepting}
+                  aria-label={`Decline ${offer.name}`}
+                >
+                  Decline
+                </Button>
+                <Button
+                  variant="primary"
+                  onClick={() => void acceptOffer(offer)}
+                  disabled={accepting}
+                  aria-label={`Accept ${offer.name}`}
+                >
+                  Accept
+                </Button>
+              </S.RowActions>
+            </S.Row>
+          ))}
+        </div>
+
+        <div aria-label="Transfers">
+          {transfers.map((transfer) => {
+            const percent =
+              transfer.size > 0
+                ? Math.min(100, (transfer.bytes / transfer.size) * 100)
+                : 0;
+            const moving = transfer.rate && transfer.bytes < transfer.size;
+            const meta = [
+              transfer.waiting
+                ? formatFileSize(transfer.size)
+                : `${Math.floor(percent)}% · ${formatFileSize(transfer.bytes)} of ${formatFileSize(transfer.size)}`,
+              transfer.waiting && "Waiting for the other device to accept",
+              transfer.path && (transfer.path === "p2p" ? "P2P" : "Relay"),
+              moving && `${formatFileSize(transfer.rate!)}/s`,
+              moving && formatTimeLeft(transfer.size - transfer.bytes, transfer.rate!),
+            ].filter(Boolean);
+            return (
+              <S.Row key={transfer.id}>
+                <FileIcon name={transfer.name} />
+                <S.RowBody>
+                  <S.RowTitle title={transfer.name}>{transfer.name}</S.RowTitle>
+                  {!transfer.waiting && (
+                    <S.ProgressTrack
+                      role="progressbar"
+                      aria-valuenow={Math.round(percent)}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-label={`${transfer.direction === "receive" ? "Receiving" : "Sending"} ${transfer.name}`}
+                    >
+                      <S.ProgressFill style={{ width: `${percent}%` }} />
+                    </S.ProgressTrack>
+                  )}
+                  <S.RowMeta>{meta.join(" · ")}</S.RowMeta>
+                </S.RowBody>
+                <LinkButton
+                  onClick={() => cancelTransfer(transfer)}
+                  aria-label={`Cancel ${transfer.name}`}
+                >
+                  Cancel
+                </LinkButton>
+              </S.Row>
+            );
+          })}
+        </div>
+
+        {/* Where files can't go straight to a folder, one click saves them all. */}
+        {unsaved.length > 1 && (
+          <S.SaveAll>
+            <Button onClick={() => unsaved.forEach(saveFile)}>
+              Save all ({unsaved.length})
+            </Button>
+          </S.SaveAll>
+        )}
+        <div aria-label="Done" aria-live="polite">
+          {history.map((row) => row.node)}
+        </div>
+      </S.Lists>
+    </Box>
+  );
+
   return (
-    <S.HomeComponent
+    <div
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      <S.SkipToContent href="#main-content">
-        Skip to main content
-      </S.SkipToContent>
+      <S.SkipToContent href="#main-content">Skip to main content</S.SkipToContent>
 
       <SnackbarHost toast={toasts[toasts.length - 1]} onRemove={removeToast} />
-
-      <QrModal
-        visible={showQr}
-        onClose={() => setShowQr(false)}
-        value={shareUrl}
-        joinSignal={peerJoinCount}
-      />
 
       <Modal
         visible={Boolean(viewing)}
@@ -1492,314 +1694,81 @@ export const Home = memo(() => {
         )}
       </Modal>
 
-      {statusSlot &&
-        createPortal(
-          <S.StatusPill
-            type="button"
-            onClick={offline ? retryConnection : () => setShowMode(true)}
-            title={
-              offline
-                ? "Retry"
-                : status.tone === "relay"
-                  ? "Through our server, not end-to-end encrypted"
-                  : "Connection and transfer mode"
-            }
-          >
-            <S.StatusDot $tone={status.tone} aria-hidden="true" />
-            <span role="status">{status.label}</span>
-            {offline && " · Retry"}
-          </S.StatusPill>,
-          statusSlot,
-        )}
+      <S.Columns>
+        <S.Main id="main-content" tabIndex={-1}>
+          {joinedChannel === null ? start : waiting ? invite : send}
+          {!empty && <S.FilesSlot>{files}</S.FilesSlot>}
+        </S.Main>
 
-      <Modal
-        visible={showMode}
-        onClose={() => setShowMode(false)}
-        title="Transfer mode"
-        width={400}
-      >
-        <>
-          <S.Modes role="radiogroup" aria-label="Transfer mode">
-            {MODES.map((option) => {
-              const selected = transferMode === option.key;
-              return (
-                <S.Mode
-                  key={option.key}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  $selected={selected}
-                  disabled={option.key !== "relay" && !supportsP2P()}
-                  onClick={() => setTransferMode(option.key)}
-                >
-                  {option.label}
-                </S.Mode>
-              );
-            })}
-          </S.Modes>
-          <S.ModeHint>{MODES.find((m) => m.key === transferMode)?.hint}</S.ModeHint>
-          {probeText && <S.ModeHint>{probeText}</S.ModeHint>}
-          {probeDetail && <S.ModeHint>{probeDetail}</S.ModeHint>}
-        </>
-      </Modal>
-
-      <S.Main id="main-content" tabIndex={-1} $landing={landing}>
-        {landing ? (
-          <>
-            <S.Logo aria-hidden="true">
-              <Wordmark />
-            </S.Logo>
-            <S.Tagline>Send files straight to another device</S.Tagline>
-            <S.CodeInput
-              id="channel-code-input"
-              onChange={handleCodeChange}
-              onKeyDown={handleCodeKeyDown}
-              placeholder="Code from your other device"
-              aria-label="Channel code"
-              value={code}
-              maxLength={CHANNEL_CODE_LENGTH}
-              autoComplete="off"
-              autoCapitalize="characters"
-              autoCorrect="off"
-              spellCheck="false"
-              enterKeyHint="go"
-            />
-            {/* The first device has no code to type: starting a channel is the
-                default until there is a complete code to join. */}
-            <S.Actions>
-              <Button
-                variant={codeReady ? "primary" : "secondary"}
-                onClick={() => joinChannel(code)}
-                disabled={!codeReady}
-              >
-                Join
-              </Button>
-              <Button
-                variant={codeReady ? "secondary" : "primary"}
-                onClick={handleGenerate}
-              >
-                New channel
-              </Button>
-            </S.Actions>
-            <S.Note>No account. Nothing stored.</S.Note>
-          </>
-        ) : (
-          <>
-            {waiting ? (
-              <>
-                <S.Title>
-                  {offline
-                    ? "Can't connect"
-                    : connectedUsers === 0
-                      ? "Connecting…"
-                      : "Open this channel on your other device"}
-                </S.Title>
-                {offline ? (
-                  <S.Subtitle>Check your network, then press Retry at the top.</S.Subtitle>
-                ) : (
-                  connectedUsers > 0 && (
-                    <S.Subtitle>
-                      Scan the QR code, or enter this code at {new URL(shareUrl).host}
-                    </S.Subtitle>
-                  )
-                )}
-                {showChannelQr && (
-                  <S.QrBox>
-                    <QrCode value={shareUrl} joinSignal={peerJoinCount} />
-                  </S.QrBox>
-                )}
-              </>
-            ) : (
-              <S.VisuallyHidden as="h1">Channel {joinedChannel}</S.VisuallyHidden>
-            )}
-
-            <S.ChannelCode type="button" onClick={copyCode} title="Copy code">
-              {joinedChannel}
-              {copied && <Check size={24} aria-hidden="true" />}
-            </S.ChannelCode>
-            <S.Links>
+        <aside>
+          {joinedChannel === null ? (
+            <Box title="How it works">
+              <S.Steps>
+                <li>Press New channel on this device.</li>
+                <li>Scan its QR code, or type its code, on the other device.</li>
+                <li>Choose files. The other device accepts, and they go across.</li>
+              </S.Steps>
+            </Box>
+          ) : (
+            <Box title="This channel">
+              <S.Details>
+                <dt>Code:</dt>
+                <dd>{joinedChannel}</dd>
+                <dt>Devices:</dt>
+                <dd>{connectionState === "open" ? connectedUsers : "–"}</dd>
+              </S.Details>
               {!waiting && (
-                <>
-                  {connectionState === "open" && (
-                    <span>
-                      {connectedUsers} {connectedUsers === 1 ? "device" : "devices"}
-                    </span>
-                  )}
-                  <S.TextButton type="button" onClick={() => setShowQr(true)}>
-                    QR code
-                  </S.TextButton>
-                </>
+                <S.QrFrame>
+                  <QrCode value={shareUrl} joinSignal={peerJoinCount} />
+                </S.QrFrame>
               )}
-              <S.TextButton type="button" onClick={shareLink}>
-                Share link
-              </S.TextButton>
-              <S.TextButton
-                type="button"
-                onClick={leaveChannel}
-                disabled={transferring}
-                title={transferring ? "Cancel the transfers to leave" : undefined}
-              >
-                Leave
-              </S.TextButton>
-            </S.Links>
-
-            {!waiting && (
-              <>
-                <S.TextArea
-                  value={textDraft}
-                  onChange={(e) => setTextDraft(e.target.value)}
-                  onKeyDown={handleTextKeyDown}
-                  placeholder={isTouch() ? "Type text or a link" : "Type text or a link, or drop files here"}
-                  aria-label="Text or link"
-                  rows={Math.min(8, textDraft.split("\n", 8).length)}
-                  spellCheck="false"
-                />
-                <S.Actions>
-                  <Button
-                    variant={hasDraft ? "secondary" : "primary"}
-                    onClick={() => {
-                      if (readyToSend()) openFilePicker();
-                    }}
-                    disabled={!hasPeer}
-                  >
-                    Choose files
-                  </Button>
-                  <Button
-                    variant={hasDraft ? "primary" : "secondary"}
-                    onClick={sendText}
-                    disabled={!hasPeer || textSendProblem(textDraft) !== null}
-                  >
-                    Send text
-                  </Button>
-                </S.Actions>
-                {tooLong ? (
-                  <S.Note $error>
-                    {textDraft.length.toLocaleString("en-US")} of{" "}
-                    {MAX_TEXT_CHARS.toLocaleString("en-US")} characters. Send it as a file
-                    instead.
-                  </S.Note>
-                ) : (
-                  !hasPeer && <S.Note>Waiting for another device</S.Note>
-                )}
-              </>
+              <S.SideLinks>
+                {!waiting && <LinkButton onClick={shareLink}>Share link</LinkButton>}
+                <LinkButton
+                  onClick={leaveChannel}
+                  disabled={transferring}
+                  title={transferring ? "Cancel the transfers to leave" : undefined}
+                >
+                  Leave channel
+                </LinkButton>
+              </S.SideLinks>
+            </Box>
+          )}
+          <Box title="Connection">
+            {joinedChannel !== null && (
+              <S.Status $tone={status.tone}>
+                <span role="status">{status.label}</span>
+                {offline && <Button onClick={retryConnection}>Retry</Button>}
+              </S.Status>
             )}
-          </>
-        )}
-
-        <S.Lists>
-          {/* Announced to screen readers: files wait here for a yes or no. */}
-          <div aria-label="Incoming files" aria-live="polite">
-            {offers.map((offer) => (
-              <S.Row key={offer.id}>
-                <Download aria-hidden="true" />
-                <S.RowBody>
-                  <S.RowTitle title={offer.name}>
-                    {offer.batch ? `${offer.batch.count} files` : offer.name}
-                  </S.RowTitle>
-                  <S.RowMeta>
-                    {formatFileSize(offer.batch?.size ?? offer.size)}
-                    {(offer.batch ? canSaveToFolder() : canSaveToDisk())
-                      ? " · choose where to save"
-                      : " · kept in this tab"}
-                  </S.RowMeta>
-                </S.RowBody>
-                <S.OfferActions>
-                  <Button
-                    onClick={() => declineOffer(offer)}
-                    disabled={accepting}
-                    aria-label={`Decline ${offer.name}`}
-                  >
-                    Decline
-                  </Button>
-                  <Button
-                    variant="primary"
-                    onClick={() => void acceptOffer(offer)}
-                    disabled={accepting}
-                    aria-label={`Accept ${offer.name}`}
-                  >
-                    Accept
-                  </Button>
-                </S.OfferActions>
-              </S.Row>
-            ))}
-          </div>
-
-          <div aria-label="Transfers">
-            {transfers.map((transfer) => {
-              const receiving = transfer.direction === "receive";
-              const percent =
-                transfer.size > 0
-                  ? Math.min(100, (transfer.bytes / transfer.size) * 100)
-                  : 0;
-              const left =
-                transfer.rate && transfer.bytes < transfer.size
-                  ? formatTimeLeft(transfer.size - transfer.bytes, transfer.rate)
-                  : null;
-              const meta = [
-                transfer.waiting
-                  ? formatFileSize(transfer.size)
-                  : `${formatFileSize(transfer.bytes)} / ${formatFileSize(transfer.size)}`,
-                transfer.waiting && "Waiting for the other device to accept",
-                transfer.path && (transfer.path === "p2p" ? "P2P" : "Relay"),
-                transfer.rate &&
-                  transfer.bytes < transfer.size &&
-                  `${formatFileSize(transfer.rate)}/s`,
-                left,
-              ].filter(Boolean);
-              return (
-                <S.Row key={transfer.id}>
-                  {receiving ? (
-                    <Download aria-label="Receiving" />
-                  ) : (
-                    <Upload aria-label="Sending" />
-                  )}
-                  <S.RowBody>
-                    <S.RowTitle title={transfer.name}>{transfer.name}</S.RowTitle>
-                    {transfer.bytes > 0 && (
-                      <S.ProgressTrack
-                        role="progressbar"
-                        aria-valuenow={Math.round(percent)}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-label={`${transfer.name} progress`}
-                      >
-                        <S.ProgressFill style={{ width: `${percent}%` }} />
-                      </S.ProgressTrack>
-                    )}
-                    <S.RowMeta>{meta.join(" · ")}</S.RowMeta>
-                  </S.RowBody>
-                  <S.IconButton
-                    type="button"
-                    onClick={() => cancelTransfer(transfer)}
-                    title="Cancel"
-                    aria-label={`Cancel ${transfer.name}`}
-                  >
-                    <X />
-                  </S.IconButton>
-                </S.Row>
-              );
-            })}
-          </div>
-
-          <div aria-label="Files and messages" aria-live="polite">
-            {/* Where files can't go straight to a folder, one click saves them all. */}
-            {unsaved.length > 1 && (
-              <S.SaveAll>
-                <Button onClick={() => unsaved.forEach(saveFile)}>
-                  Save all ({unsaved.length})
-                </Button>
-              </S.SaveAll>
+            <S.Modes>
+              <legend>Send through:</legend>
+              {MODES.map((option) => (
+                <label key={option.key}>
+                  <input
+                    type="radio"
+                    name="transfer-mode"
+                    checked={transferMode === option.key}
+                    disabled={option.key !== "relay" && !supportsP2P()}
+                    onChange={() => setTransferMode(option.key)}
+                  />
+                  <span>
+                    {option.label}
+                    <small>{option.hint}</small>
+                  </span>
+                </label>
+              ))}
+            </S.Modes>
+            {(probeText || probeDetail) && (
+              <S.Probe>{[probeText, probeDetail].filter(Boolean).join("\n")}</S.Probe>
             )}
-            {history.map((row) => row.node)}
-          </div>
-        </S.Lists>
-      </S.Main>
+          </Box>
+        </aside>
+      </S.Columns>
 
       <Footer />
 
-      {isDragging && (
-        <S.DropOverlay aria-hidden="true">Drop to send</S.DropOverlay>
-      )}
+      {isDragging && <S.DropOverlay aria-hidden="true">Drop to send</S.DropOverlay>}
 
       <input
         type="file"
@@ -1810,6 +1779,6 @@ export const Home = memo(() => {
         onChange={handleFileInputChange}
         aria-label="Select files to send"
       />
-    </S.HomeComponent>
+    </div>
   );
 });

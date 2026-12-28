@@ -1,7 +1,6 @@
 // Self-hosted fonts (the CSP only allows fonts from this origin). Each file is
 // split by unicode-range, so browsers fetch only the subsets a page uses.
-import "@fontsource/be-vietnam-pro/400.css";
-import "@fontsource/be-vietnam-pro/500.css";
+import "@fontsource/nunito/900.css";
 import "@fontsource/roboto-mono/500.css";
 import { createRoot } from "react-dom/client";
 import App from "./App";

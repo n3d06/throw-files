@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { LinkButton } from "../../components/button";
 import * as S from "./styles";
 
 const TOAST_DURATION = 5000;
@@ -82,19 +82,11 @@ const Snackbar = ({
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
     >
-      {/* Swapped in place with no animation: re-running a fade on every
-          message made rapid ones (e.g. repeated Copy) flicker. */}
-        <S.SnackbarText>
-          <S.SnackbarTitle>{toast.title}</S.SnackbarTitle>
-          {toast.description && (
-            <S.SnackbarSupporting title={toast.description}>
-              {toast.description}
-            </S.SnackbarSupporting>
-          )}
-        </S.SnackbarText>
-      <S.SnackbarClose onClick={() => setLeaving(true)} aria-label="Dismiss">
-        <X size={20} />
-      </S.SnackbarClose>
+        <S.SnackbarText title={toast.description}>
+        <strong>{toast.title}</strong>
+        {toast.description && ` · ${toast.description}`}
+      </S.SnackbarText>
+      <LinkButton onClick={() => setLeaving(true)}>Close</LinkButton>
     </S.Snackbar>
   );
 };

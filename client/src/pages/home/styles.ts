@@ -1,25 +1,25 @@
-// Styled-components for the Home page: one centred column, no panels.
+// Styled-components for the Home page: a main column and a sidebar of boxes.
 // Motion is decorative only: the global prefers-reduced-motion rule in
 // App.less collapses every animation and transition here to ~0ms.
 import styled, { css, keyframes } from "styled-components";
 import { Input, field } from "../../components/input";
 
-const phone = "@media (max-width: 599px)";
+const narrow = "@media (max-width: 700px)";
 
-export const HomeComponent = styled.div`
-  flex: 1;
-  display: flex;
-  flex-direction: column;
+export const Columns = styled.div`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 250px;
+  align-items: start;
+  gap: 16px;
+  padding: 20px;
+
+  ${narrow} {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px 12px;
+  }
 `;
 
-export const Main = styled.main<{ $landing: boolean }>`
-  flex: 1;
-  width: 100%;
-  max-width: 600px;
-  margin: 0 auto;
-  padding: ${(p) => (p.$landing ? "15vh" : "4vh")} 20px 48px;
-  text-align: center;
-
+export const Main = styled.main`
   &:focus {
     outline: none;
   }
@@ -27,208 +27,214 @@ export const Main = styled.main<{ $landing: boolean }>`
 
 export const SkipToContent = styled.a`
   position: absolute;
-  top: -48px;
-  left: 12px;
+  top: -60px;
+  left: 8px;
   z-index: 10;
-  padding: 10px 20px;
-  border-radius: 20px;
-  background: var(--accent);
-  color: var(--on-accent);
+  padding: 8px 16px;
+  background: var(--notice);
+  border: 1px solid var(--notice-border);
 
   &:focus {
-    top: 12px;
+    top: 8px;
   }
 `;
 
-export const VisuallyHidden = styled.span`
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+export const Heading = styled.h1`
+  margin-bottom: 12px;
+  font-family: var(--font-logo);
+  font-size: 24px;
+  line-height: 30px;
+  letter-spacing: -0.3px;
+  color: var(--heading);
 `;
 
-// ── Start page ──────────────────────────────────────────────────────────────
-
-export const Logo = styled.div`
-  font-size: 68px;
-
-  ${phone} {
-    font-size: 46px;
+export const Muted = styled.p<{ $error?: boolean; $desktop?: boolean }>`
+  /* Hints about dragging and keyboard shortcuts mean nothing on a phone. */
+  @media (pointer: coarse) {
+    ${(p) => p.$desktop && "visibility: hidden; height: 0; margin: 0 !important;"}
   }
+
+  color: ${(p) => (p.$error ? "var(--error)" : "var(--muted)")};
 `;
 
-export const Tagline = styled.h1`
-  margin: 12px 0 32px;
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 400;
-  color: var(--muted);
-`;
+// ── Start ───────────────────────────────────────────────────────────────────
 
-/** Monospaced capitals once there is a code in it. */
-export const CodeInput = styled(Input)`
+/** The big button on its own patch, then the code form under it. */
+export const Hero = styled.div`
+  padding: 26px 16px;
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--title-bar);
   text-align: center;
+
+  p {
+    margin-top: 12px;
+  }
+`;
+
+export const InlineForm = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+`;
+
+export const CodeInput = styled(Input)`
+  max-width: 220px;
 
   &:not(:placeholder-shown) {
     font-family: var(--font-code);
-    font-size: 20px;
-    letter-spacing: 0.2em;
+    letter-spacing: 3px;
     text-transform: uppercase;
   }
 `;
 
-/** The two buttons under the field. */
-export const Actions = styled.div`
-  display: flex;
-  justify-content: center;
-  gap: 12px;
-  margin-top: 24px;
-`;
+/** Numbered steps with glossy balls. */
+export const Steps = styled.ol`
+  list-style: none;
+  counter-reset: step;
 
-export const Note = styled.p<{ $error?: boolean }>`
-  margin-top: 20px;
-  font-size: 13px;
-  color: ${(p) => (p.$error ? "var(--error)" : "var(--muted)")};
-`;
-
-// ── On a channel ────────────────────────────────────────────────────────────
-
-export const Title = styled.h1`
-  font-size: 28px;
-  line-height: 36px;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-
-  ${phone} {
-    font-size: 24px;
-    line-height: 32px;
-  }
-`;
-
-export const Subtitle = styled.p`
-  margin: 8px 0 24px;
-  color: var(--muted);
-`;
-
-export const QrBox = styled.div`
-  width: min(260px, 100%);
-  margin: 0 auto;
-`;
-
-/** The code itself is the copy button. */
-export const ChannelCode = styled.button`
-  position: relative;
-  margin-top: 12px;
-  padding: 4px 16px;
-  border-radius: 16px;
-  font-family: var(--font-code);
-  font-size: 44px;
-  line-height: 56px;
-  letter-spacing: 0.08em;
-
-  &:hover {
-    background: var(--soft);
+  li {
+    position: relative;
+    min-height: 28px;
+    padding: 3px 0 3px 38px;
+    counter-increment: step;
   }
 
-  svg {
+  li + li {
+    margin-top: 10px;
+  }
+
+  li::before {
+    content: counter(step);
     position: absolute;
-    left: 100%;
-    top: 20px;
-    color: var(--accent);
+    left: 0;
+    top: 0;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: linear-gradient(#ffc25c, #ff9d1e 50%, #f28500 51%, #ffb340);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    color: #4a2500;
+    font: bold 15px/28px var(--font);
+    text-align: center;
   }
 `;
 
-/** Device count and the few things that are not sending, in one quiet line. */
-export const Links = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  color: var(--muted);
+// ── Connecting the other device ─────────────────────────────────────────────
 
-  > span {
-    padding: 0 12px;
+export const Invite = styled.div`
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 20px;
+
+  @media (max-width: 520px) {
+    grid-template-columns: minmax(0, 1fr);
+
+    > :first-child {
+      width: 100%;
+      max-width: 240px;
+      margin: 0 auto;
+    }
   }
 `;
 
-/** A button that looks like plain text. */
-export const TextButton = styled.button`
-  display: inline-flex;
-  align-items: center;
-  height: 44px;
-  padding: 0 12px;
-  border-radius: 22px;
-  color: var(--muted);
+export const QrFrame = styled.div`
+  padding: 4px;
+  border: 1px solid var(--field-border);
+  background: #fff;
 
-  &:hover:not(:disabled) {
-    color: var(--text);
-    text-decoration: underline;
-  }
-
-  &:disabled {
-    opacity: 0.5;
+  aside & {
+    max-width: 224px;
+    margin: 0 auto;
   }
 `;
 
-/** Grows with its text (rows, and field-sizing where wrapping counts too). */
+export const FieldRow = styled.div`
+  margin-top: 14px;
+
+  label {
+    display: block;
+    margin-bottom: 3px;
+    font-weight: bold;
+  }
+
+  > div {
+    display: flex;
+    gap: 6px;
+  }
+`;
+
+export const CodeBox = styled(Input)`
+  font-family: var(--font-code);
+  font-size: 22px;
+  letter-spacing: 4px;
+`;
+
+// ── Sending ─────────────────────────────────────────────────────────────────
+
+/** Files can be dropped anywhere on the page; this is where it says so. */
+export const DropZone = styled.div`
+  padding: 20px 12px;
+  border: 2px dashed var(--line);
+  border-radius: 5px;
+  background: var(--field);
+  text-align: center;
+
+  p {
+    margin-top: 10px;
+  }
+`;
+
 export const TextArea = styled.textarea`
   ${field}
   display: block;
-  field-sizing: content;
-  max-height: 240px;
-  margin-top: 28px;
-  padding: 13px 24px;
-  resize: none;
+  height: 80px;
+  padding: 8px 10px;
+  resize: vertical;
 `;
 
-// ── Status, top right ───────────────────────────────────────────────────────
-
-export type StatusTone = "idle" | "busy" | "p2p" | "relay" | "error";
-
-const TONE_COLOR: Record<StatusTone, string> = {
-  idle: "var(--muted)",
-  busy: "var(--muted)",
-  p2p: "var(--accent)",
-  relay: "var(--warning)",
-  error: "var(--error)",
-};
-
-export const StatusPill = styled(TextButton)`
-  gap: 8px;
-`;
-
-export const StatusDot = styled.i<{ $tone: StatusTone }>`
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: ${(p) => TONE_COLOR[p.$tone]};
+export const FormFooter = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
 `;
 
 // ── Files and messages ──────────────────────────────────────────────────────
 
-export const Lists = styled.div`
-  margin-top: 40px;
-  text-align: left;
+export const FilesSlot = styled.div`
+  margin-top: 14px;
 `;
 
-export const Row = styled.div`
+/** Zebra rows across the three lists, to the edges of their box. */
+export const Lists = styled.div`
+  margin: -12px;
+`;
+
+export const Row = styled.div<{ $offer?: boolean }>`
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
-  min-height: 60px;
-  padding: 6px 0;
+  gap: 6px 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--page);
 
-  > svg {
-    width: 20px;
-    height: 20px;
-    margin-right: 8px;
-    flex-shrink: 0;
-    color: var(--muted);
+  &:nth-child(even) {
+    background: var(--stripe);
   }
+
+  ${(p) =>
+    p.$offer &&
+    css`
+      &,
+      &:nth-child(even) {
+        background: var(--notice);
+        color: var(--notice-text);
+      }
+    `}
 `;
 
 export const RowBody = styled.div`
@@ -240,14 +246,13 @@ export const RowTitle = styled.div`
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 15px;
-  line-height: 22px;
+  font-weight: bold;
 `;
 
 export const RowMeta = styled.div`
-  font-size: 13px;
-  color: var(--muted);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
+  opacity: 0.85;
 `;
 
 export const MessageText = styled.div`
@@ -255,127 +260,177 @@ export const MessageText = styled.div`
   min-width: 0;
   max-height: 288px;
   overflow-y: auto;
-  font-size: 15px;
-  line-height: 22px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 `;
 
-export const IconButton = styled.button`
+/** On phones these go under the name, so it keeps its room. */
+export const RowActions = styled.div<{ $wrap?: boolean }>`
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  color: var(--muted);
+  gap: 6px;
 
-  &:hover {
-    background: var(--soft);
-    color: var(--text);
-  }
-
-  svg {
-    width: 18px;
-    height: 18px;
-  }
-`;
-
-/** A row of their own on phones, so the file name keeps its room. */
-export const OfferActions = styled.div`
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-
-  ${phone} {
-    flex-basis: 100%;
+  @media (max-width: 520px) {
+    ${(p) => p.$wrap && "flex-basis: 100%; justify-content: flex-end;"}
   }
 `;
 
 export const SaveAll = styled.div`
-  display: flex;
-  justify-content: flex-end;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+`;
+
+const stripes = keyframes`
+  to { background-position: 24px 0, 0 0; }
 `;
 
 export const ProgressTrack = styled.div`
-  height: 4px;
-  margin: 6px 0;
-  border-radius: 2px;
-  background: var(--soft-hover);
+  height: 14px;
+  margin: 4px 0;
+  border: 1px solid var(--field-border);
+  border-radius: 3px;
+  background: var(--field);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2);
   overflow: hidden;
 `;
 
+/** The barber pole. */
 export const ProgressFill = styled.div`
   /* Progress arrives once per chunk, many times a second: keep it linear and
      short so the bar never lags behind the real byte count. */
   transition: width 0.2s linear;
   height: 100%;
-  background: var(--accent);
+  background:
+    linear-gradient(
+        -45deg,
+        rgba(255, 255, 255, 0.3) 25%,
+        transparent 25% 50%,
+        rgba(255, 255, 255, 0.3) 50% 75%,
+        transparent 75%
+      )
+      0 0 / 24px 24px,
+    var(--bar);
+  animation: ${stripes} 0.8s linear infinite;
 `;
 
-/** Preview under a received image's row; opens the viewer. */
+/** Thumbnail with a white photo border; opens the viewer. */
 export const ReadyPreview = styled.button`
-  flex-basis: 100%;
-  border-radius: 16px;
-  overflow: hidden;
+  padding: 4px;
+  border: 1px solid var(--field-border);
+  /* Checkerboard so transparent PNGs stay visible. */
+  background: repeating-conic-gradient(#ddd 0% 25%, #fff 0% 50%) 50% / 16px 16px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
   cursor: zoom-in;
-  /* Checkerboard so transparent PNGs stay visible on either theme. */
-  background: repeating-conic-gradient(var(--soft-hover) 0% 25%, var(--soft) 0% 50%)
-    50% / 16px 16px;
 
   img {
     display: block;
-    margin: 0 auto;
     max-width: 100%;
-    max-height: 280px;
+    max-height: 160px;
   }
 `;
 
 export const ImageViewer = styled.figure`
   text-align: center;
-  color: var(--muted);
 
   img {
     display: block;
     margin: 0 auto 8px;
     max-width: 100%;
-    max-height: calc(100dvh - 260px);
+    max-height: calc(100dvh - 220px);
   }
 `;
 
-// ── Transfer mode ───────────────────────────────────────────────────────────
+// ── Sidebar ─────────────────────────────────────────────────────────────────
 
-export const Modes = styled.div`
+export const Details = styled.dl`
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  margin-bottom: 10px;
+
+  dd {
+    font-weight: bold;
+  }
+`;
+
+export const SideLinks = styled.div`
   display: flex;
-  gap: 4px;
-  margin-bottom: 16px;
-  padding: 4px;
-  border-radius: 24px;
-  background: var(--soft-hover);
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-top: 6px;
 `;
 
-export const Mode = styled.button<{ $selected: boolean }>`
-  flex: 1;
-  height: 40px;
-  border-radius: 20px;
+export type StatusTone = "idle" | "busy" | "p2p" | "relay" | "error";
 
-  ${(p) =>
-    p.$selected &&
-    css`
-      background: var(--accent);
-      color: var(--on-accent);
-      font-weight: 500;
-    `}
+const TONE_COLOR: Record<StatusTone, string> = {
+  idle: "var(--muted)",
+  busy: "var(--muted)",
+  p2p: "var(--good)",
+  relay: "var(--warning)",
+  error: "var(--error)",
+};
 
-  &:disabled {
-    opacity: 0.4;
+/** The status, with a little lamp. */
+export const Status = styled.div<{ $tone: StatusTone }>`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-weight: bold;
+  color: ${(p) => TONE_COLOR[p.$tone]};
+
+  &::before {
+    content: "";
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.9), transparent 55%),
+      currentColor;
+    box-shadow: 0 0 2px rgba(0, 0, 0, 0.6);
+  }
+
+  button {
+    margin-left: auto;
   }
 `;
 
-export const ModeHint = styled.p`
+export const Modes = styled.fieldset`
+  border: none;
+
+  legend {
+    float: left;
+    width: 100%;
+    margin-bottom: 4px;
+    font-weight: bold;
+  }
+
+  label {
+    clear: both;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 4px 0;
+  }
+
+  input {
+    margin-top: 3px;
+  }
+
+  small {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+  }
+`;
+
+export const Probe = styled.p`
   margin-top: 8px;
-  color: var(--muted);
+  padding-top: 8px;
+  border-top: 1px dotted var(--line);
+  font-size: 12px;
+  white-space: pre-line;
 `;
 
 // ── Over the page ───────────────────────────────────────────────────────────
@@ -388,75 +443,47 @@ export const DropOverlay = styled.div`
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--bg);
-  color: var(--accent);
-  font-size: 28px;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  opacity: 0.94;
+  background: rgba(0, 40, 80, 0.75);
+  color: #fff;
+  font-family: var(--font-logo);
+  font-size: 36px;
   pointer-events: none;
 `;
 
+/** The yellow information bar across the top of the window. */
 export const SnackbarHost = styled.div`
   position: fixed;
-  left: 50%;
-  bottom: calc(24px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
+  top: 0;
+  left: 0;
+  right: 0;
   z-index: 1200;
-  width: min(420px, calc(100vw - 32px));
-  pointer-events: none;
 `;
 
-/** The page's colours the other way round. */
 export const Snackbar = styled.div<{ $visible: boolean; $leaving: boolean }>`
-  pointer-events: auto;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 12px 8px 12px 20px;
-  border-radius: 16px;
-  background: var(--text);
-  color: var(--bg);
-  opacity: ${(p) => (p.$visible && !p.$leaving ? 1 : 0)};
-  transform: ${(p) => (p.$visible ? "none" : "translateY(16px)")};
-  transition:
-    opacity 0.2s,
-    transform 0.3s var(--ease);
+  gap: 12px;
+  padding: 6px 8px 6px 16px;
+  border-bottom: 1px solid var(--notice-border);
+  background: var(--notice);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  color: var(--notice-text);
+  transform: ${(p) => (p.$visible && !p.$leaving ? "none" : "translateY(-110%)")};
+  transition: transform 0.2s ease-out;
 `;
 
+/** Clamped to two lines; the full text is in its title. */
 export const SnackbarText = styled.div`
   flex: 1;
   min-width: 0;
-`;
-
-export const SnackbarTitle = styled.div`
-  font-weight: 500;
-`;
-
-/** Clamped to three lines; the full text is in its title. */
-export const SnackbarSupporting = styled.div`
-  opacity: 0.8;
   overflow-wrap: anywhere;
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 `;
 
-export const SnackbarClose = styled(IconButton)`
-  color: inherit;
-
-  &:hover {
-    background: none;
-    color: inherit;
-  }
-
-  &:focus-visible {
-    outline-color: currentColor;
-  }
-`;
-
-// QR dialog — the code morphs into a tick when another device joins.
+// QR code — the code morphs into a tick when another device joins.
 const tickDisc = keyframes`
   0% { transform: scale(0); }
   60% { transform: scale(1.12); }
@@ -476,7 +503,6 @@ const tickThump = keyframes`
 export const QrStage = styled.div<{ $scanned: boolean }>`
   position: relative;
   aspect-ratio: 1;
-  border-radius: 16px;
   background: ${(p) => (p.$scanned ? "transparent" : "#fff")};
   transition: background 0.4s ease 0.15s;
 
@@ -504,20 +530,20 @@ export const QrTick = styled.div`
   }
 
   .disc {
-    fill: var(--accent);
+    fill: #6fae1f;
     transform-origin: 50% 50%;
     transform-box: fill-box;
-    animation: ${tickDisc} 0.5s var(--ease) 0.3s both;
+    animation: ${tickDisc} 0.5s ease-out 0.3s both;
   }
 
   .mark {
     fill: none;
-    stroke: var(--on-accent);
+    stroke: #fff;
     stroke-width: 5;
     stroke-linecap: round;
     stroke-linejoin: round;
     stroke-dasharray: 40;
     stroke-dashoffset: 40;
-    animation: ${tickDraw} 0.4s var(--ease) 0.65s forwards;
+    animation: ${tickDraw} 0.4s ease-out 0.65s forwards;
   }
 `;

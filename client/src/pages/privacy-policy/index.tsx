@@ -1,8 +1,6 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
 import styled from "styled-components";
-import { ArrowLeft } from "lucide-react";
-import { Footer } from "../../components";
+import { Box, Footer } from "../../components";
 import { usePageMeta } from "../../utils/page-meta";
 
 const LAST_UPDATED = "November 28, 2026";
@@ -29,13 +27,14 @@ const TableScroll = styled.div`
   th,
   td {
     padding: 8px 10px;
-    border-bottom: 1px solid var(--line);
+    border: 1px solid var(--line);
     text-align: left;
     vertical-align: top;
   }
 
   th {
-    font-weight: 500;
+    font-weight: bold;
+    background: var(--stripe);
   }
 
 `;
@@ -121,9 +120,8 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
         </li>
         <li>
           <strong>In your browser:</strong> the list of files and messages lasts
-          until you close or reload the tab. Your theme and your Auto / P2P /
-          Relay choice are saved in <code>localStorage</code> and never leave
-          your device.
+          until you close or reload the tab. Your Auto / P2P / Relay choice
+          is saved in <code>localStorage</code> and never leaves your device.
         </li>
         <li>
           <strong>On your disk:</strong> received files are never saved
@@ -191,30 +189,9 @@ const PrivacyPolicy = () => {
   return (
     <>
       <Page>
-        <Outline aria-label="On this page">
-          {SECTIONS.map(({ id, title }) => (
-            <a key={id} href={`#${id}`}>
-              {title}
-            </a>
-          ))}
-        </Outline>
-
         <Article>
-          <Back to="/">
-            <ArrowLeft size={16} aria-hidden="true" /> Back to transfer
-          </Back>
           <h1>Privacy policy</h1>
           <Updated>Last updated {LAST_UPDATED}</Updated>
-
-          <Summary>
-            {SUMMARY.map(([term, text]) => (
-              <div key={term}>
-                <dt>{term}</dt>
-                <dd>{text}</dd>
-              </div>
-            ))}
-          </Summary>
-
           {SECTIONS.map(({ id, title, body }) => (
             <section key={id} id={id}>
               <h2>{title}</h2>
@@ -222,69 +199,69 @@ const PrivacyPolicy = () => {
             </section>
           ))}
         </Article>
+        <aside>
+          <Box title="In short">
+            <Summary>
+              {SUMMARY.map(([term, text]) => (
+                <div key={term}>
+                  <dt>{term}</dt>
+                  <dd>{text}</dd>
+                </div>
+              ))}
+            </Summary>
+          </Box>
+          <Box title="On this page">
+            <Contents>
+              {SECTIONS.map(({ id, title }) => (
+                <li key={id}>
+                  <a href={`#${id}`}>{title}</a>
+                </li>
+              ))}
+            </Contents>
+          </Box>
+        </aside>
       </Page>
       <Footer />
     </>
   );
 };
 
-/** The article, with an outline beside it when there is room. */
 const Page = styled.div`
-  display: flex;
-  justify-content: center;
-  gap: 48px;
-  flex: 1;
-  padding: 24px 20px 72px;
-`;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 250px;
+  align-items: start;
+  gap: 24px;
+  padding: 20px;
 
-const Outline = styled.nav`
-  display: none;
+  @media (max-width: 760px) {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px 12px;
 
-  @media (min-width: 960px) {
-    position: sticky;
-    top: 32px;
-    align-self: flex-start;
-    display: flex;
-    flex-direction: column;
-    width: 176px;
-  }
-
-  a {
-    padding: 4px 12px;
-    color: var(--muted);
-    text-decoration: none;
-  }
-
-  a:hover {
-    color: var(--text);
+    /* The short version first. */
+    > aside {
+      order: -1;
+    }
   }
 `;
 
 const Article = styled.main`
-  flex: 1;
-  min-width: 0;
-  max-width: 680px;
-  font-size: 15px;
-  line-height: 25px;
-
   h1 {
-    margin-top: 16px;
-    font-size: 32px;
-    line-height: 40px;
-    letter-spacing: -0.02em;
-    font-weight: 500;
+    font-family: var(--font-logo);
+    font-size: 28px;
+    line-height: 34px;
+    color: var(--heading);
   }
 
   section {
-    margin-top: 40px;
-    scroll-margin-top: 24px;
+    margin-top: 24px;
   }
 
   h2 {
-    margin-bottom: 12px;
-    font-size: 18px;
-    line-height: 24px;
-    font-weight: 500;
+    margin-bottom: 10px;
+    padding-bottom: 3px;
+    border-bottom: 1px solid var(--line);
+    font-size: 16px;
+    color: var(--heading);
   }
 
   p + p,
@@ -296,28 +273,8 @@ const Article = styled.main`
     padding-left: 20px;
   }
 
-  strong {
-    font-weight: 500;
-  }
-
   code {
-    padding: 1px 4px;
-    border-radius: 3px;
-    background: var(--soft);
     font-family: var(--font-code);
-    font-size: 13px;
-  }
-`;
-
-const Back = styled(Link)`
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  text-decoration: none;
-
-  &:hover {
-    text-decoration: underline;
   }
 `;
 
@@ -325,27 +282,22 @@ const Updated = styled.p`
   color: var(--muted);
 `;
 
-/** The whole policy in four lines. */
 const Summary = styled.dl`
-  margin-top: 20px;
-  padding: 12px 8px;
-  border-radius: 24px;
-  background: var(--soft);
-
-  > div {
-    display: flex;
-    gap: 12px;
-    padding: 10px 14px;
-  }
-
   dt {
-    flex: 0 0 72px;
-    font-weight: 500;
+    font-weight: bold;
   }
 
-  dd {
-    flex: 1;
-    min-width: 0;
+  div + div {
+    margin-top: 8px;
+  }
+`;
+
+const Contents = styled.ul`
+  padding-left: 18px;
+
+  a {
+    display: inline-block;
+    padding: 2px 0;
   }
 `;
 
