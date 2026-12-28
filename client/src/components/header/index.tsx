@@ -49,6 +49,11 @@ const Banner = styled.header`
   padding: 22px 20px 0;
   background: var(--banner);
   color: #fff;
+
+  /* The same side margins as the page below it. */
+  @media (max-width: 700px) {
+    padding: 18px 12px 0;
+  }
 `;
 
 const Logo = styled(Link)`
@@ -123,7 +128,7 @@ const Tabs = styled.nav`
   }
 
   @media (max-width: 640px) {
-    margin: 18px -12px 0;
+    margin-top: 18px;
 
     a {
       padding: 11px 10px;

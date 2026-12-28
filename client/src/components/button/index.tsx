@@ -53,7 +53,9 @@ export const Button = styled.button.attrs({ type: "button" })<{
 
 /** A button that is an underlined blue link. */
 export const LinkButton = styled.button.attrs({ type: "button" })`
+  /* The margin takes the padding back, so the text lines up with its column. */
   padding: 4px;
+  margin: 0 -4px;
   border: none;
   background: none;
   color: var(--link);
@@ -73,5 +75,6 @@ export const LinkButton = styled.button.attrs({ type: "button" })`
   @media (pointer: coarse) {
     min-height: 44px;
     padding: 4px 8px;
+    margin: 0 -8px;
   }
 `;

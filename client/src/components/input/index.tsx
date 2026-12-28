@@ -26,5 +26,10 @@ export const field = css`
 export const Input = styled.input`
   ${field}
   height: 38px;
+
+  @media (pointer: coarse) {
+    height: 44px; /* as tall as the buttons beside it */
+  }
+
   padding: 0 10px;
 `;

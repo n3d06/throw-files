@@ -74,8 +74,7 @@ export const Hero = styled.div`
 `;
 
 export const InlineForm = styled.div`
-  display: flex;
-  align-items: center;
+  display: flex; /* stretched: the button is as tall as the field */
   gap: 8px;
 `;
 
@@ -268,7 +267,7 @@ export const MessageText = styled.div`
 export const RowActions = styled.div<{ $wrap?: boolean }>`
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 16px;
 
   @media (max-width: 520px) {
     ${(p) => p.$wrap && "flex-basis: 100%; justify-content: flex-end;"}
